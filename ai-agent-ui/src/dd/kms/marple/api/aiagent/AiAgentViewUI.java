@@ -20,6 +20,8 @@ import dd.kms.marple.api.settings.visual.VisualSettingsBuilder;
  *     .systemPromptAddition("The inspected application is ...")
  *     .register(visualSettingsBuilder);
  * </pre>
+ * Alternatively, {@code ClaudeCodeAgentFactoryBuilder.create(null).build()} provides an agent without access to
+ * the source code (see {@link dd.kms.marple.api.aiagent.claude.ClaudeCodeAgentFactoryBuilder#create(java.nio.file.Path)}).
  */
 public interface AiAgentViewUI
 {

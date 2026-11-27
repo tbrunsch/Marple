@@ -14,18 +14,23 @@ class ClaudeCodeAgentFactoryImpl implements AiAgentFactory
 {
 	private final String						executable;
 	private final Path							workingDirectory;
+	/**
+	 * {@code false} if the agents are started in an empty directory because no working directory has been specified
+	 */
+	private final boolean						sourceCodeAvailable;
 	private final ImmutableMap<String, Boolean>	tools;
 	private final ImmutableList<String>			additionalArguments;
 
-	ClaudeCodeAgentFactoryImpl(String executable, Path workingDirectory, ImmutableMap<String, Boolean> tools, List<String> additionalArguments) {
+	ClaudeCodeAgentFactoryImpl(String executable, Path workingDirectory, boolean sourceCodeAvailable, ImmutableMap<String, Boolean> tools, List<String> additionalArguments) {
 		this.executable = executable;
 		this.workingDirectory = workingDirectory;
+		this.sourceCodeAvailable = sourceCodeAvailable;
 		this.tools = tools;
 		this.additionalArguments = ImmutableList.copyOf(additionalArguments);
 	}
 
 	@Override
 	public AiAgent createAgent(AiAgentEnvironment environment, @Nullable Object resumeState) {
-		return new ClaudeCodeAgent(executable, workingDirectory, tools, additionalArguments, environment, resumeState);
+		return new ClaudeCodeAgent(executable, workingDirectory, sourceCodeAvailable, tools, additionalArguments, environment, resumeState);
 	}
 }

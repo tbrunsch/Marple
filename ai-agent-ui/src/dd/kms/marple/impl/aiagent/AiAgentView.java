@@ -74,6 +74,7 @@ class AiAgentView extends JPanel implements ObjectView
 	private final JButton				toolCallsButton			= new JButton();
 	private final JEditorPane			transcriptPane			= new JEditorPane();
 	private final JTextArea				inputArea				= new JTextArea(4, 40);
+	private final JComboBox<Scope>		scopeComboBox			= new JComboBox<>(Scope.values());
 
 	private final Runnable				autoApproveListener		= this::onAutoApproveChanged;
 	private final Runnable				agentVariablesListener	= this::updateAgentVariablesButton;
@@ -118,7 +119,7 @@ class AiAgentView extends JPanel implements ObjectView
 			add(unavailableLabel, BorderLayout.CENTER);
 			return;
 		}
-		SwingPermissionHandler permissionHandler = new SwingPermissionHandler(settings, this);
+		SwingPermissionHandler permissionHandler = new SwingPermissionHandler(settings, this, this::getCurrentScope);
 		session = new AiSession(settings, agentFactory, context, permissionHandler, thisValue);
 		observeAgentContext(session.getAgentContext());
 
@@ -180,8 +181,21 @@ class AiAgentView extends JPanel implements ObjectView
 		inputArea.setWrapStyleWord(true);
 		JLabel inputLabel = new JLabel("Ask anything about \"this\" or the application (Enter sends, Shift+Enter inserts a line break):");
 		inputLabel.setLabelFor(inputArea);
+
+		scopeComboBox.setSelectedItem(Scope.RUNNING_APPLICATION);
+		scopeComboBox.setToolTipText(createScopeToolTip());
+		JLabel scopeLabel = new JLabel("Scope:");
+		scopeLabel.setLabelFor(scopeComboBox);
+		JPanel scopePanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 5, 0));
+		scopePanel.add(scopeLabel);
+		scopePanel.add(scopeComboBox);
+
+		JPanel inputHeaderPanel = new JPanel(new BorderLayout(10, 0));
+		inputHeaderPanel.add(inputLabel, BorderLayout.CENTER);
+		inputHeaderPanel.add(scopePanel, BorderLayout.EAST);
+
 		JPanel inputPanel = new JPanel(new BorderLayout(0, 2));
-		inputPanel.add(inputLabel, BorderLayout.NORTH);
+		inputPanel.add(inputHeaderPanel, BorderLayout.NORTH);
 		inputPanel.add(new JScrollPane(inputArea), BorderLayout.CENTER);
 
 		JSplitPane splitPane = new JSplitPane(JSplitPane.VERTICAL_SPLIT, transcriptScrollPane, inputPanel);
@@ -265,6 +279,29 @@ class AiAgentView extends JPanel implements ObjectView
 	}
 
 	/*
+	 * Scope
+	 */
+	private static String createScopeToolTip() {
+		StringBuilder toolTip = new StringBuilder("<html>What the agent should work on with your next message:");
+		for (Scope scope : Scope.values()) {
+			toolTip.append("<br><b>").append(MarkdownToHtml.escape(scope.toString())).append(":</b> ")
+				.append(MarkdownToHtml.escape(scope.getDescription()));
+		}
+		return toolTip.append("</html>").toString();
+	}
+
+	private Scope getSelectedScope() {
+		return (Scope) scopeComboBox.getSelectedItem();
+	}
+
+	/**
+	 * Returns the scope of the running request. If no request is running, then the selected scope is returned.
+	 */
+	private Scope getCurrentScope() {
+		return currentRequest != null ? currentRequest.scope : getSelectedScope();
+	}
+
+	/*
 	 * Requests
 	 */
 	private void send() {
@@ -273,7 +310,8 @@ class AiAgentView extends JPanel implements ObjectView
 			return;
 		}
 		inputArea.setText("");
-		addEntry(TranscriptEntry.Role.USER, message);
+		Scope scope = getSelectedScope();
+		addEntry(TranscriptEntry.createUserEntry(message, scope));
 
 		AiAgent agent;
 		try {
@@ -283,7 +321,7 @@ class AiAgentView extends JPanel implements ObjectView
 			addEntry(TranscriptEntry.Role.ERROR, errorMessage != null ? errorMessage : e.toString());
 			return;
 		}
-		Request request = new Request(agent, session.createFullMessage(message, createContextLine()));
+		Request request = new Request(agent, session.createFullMessage(message, createContextLine() + "\n" + scope.getMessageLine()), scope);
 		currentRequest = request;
 		setState(State.RUNNING);
 		request.execute();
@@ -432,7 +470,8 @@ class AiAgentView extends JPanel implements ObjectView
 			String text = entry.getText();
 			switch (entry.getRole()) {
 				case USER:
-					html.append("<div class=\"user\"><b>You:</b> ").append(MarkdownToHtml.escape(text).replace("\n", "<br>")).append("</div>");
+					html.append("<div class=\"user\"><b>You</b> <span class=\"scope\">(").append(MarkdownToHtml.escape(String.valueOf(entry.getScope()))).append(")</span><b>:</b> ")
+						.append(MarkdownToHtml.escape(text).replace("\n", "<br>")).append("</div>");
 					break;
 				case AGENT:
 					html.append("<div class=\"agent\">").append(MarkdownToHtml.convert(text)).append("</div>");
@@ -618,7 +657,7 @@ class AiAgentView extends JPanel implements ObjectView
 		if (state == State.RUNNING || state == State.CANCELING) {
 			snapshotTranscript.add(new TranscriptEntry(TranscriptEntry.Role.INFO, "The request has been interrupted because the inspected object has changed."));
 		}
-		return new AiSessionSnapshot(snapshotTranscript, session.getResumeState(), session.getAgentContext());
+		return new AiSessionSnapshot(snapshotTranscript, session.getResumeState(), session.getAgentContext(), getSelectedScope());
 	}
 
 	@Override
@@ -632,6 +671,7 @@ class AiAgentView extends JPanel implements ObjectView
 		transcript.addAll(snapshot.getTranscript());
 		session.restore(snapshot.getResumeState(), snapshot.getTranscript(), snapshot.getAgentContext());
 		observeAgentContext(session.getAgentContext());
+		scopeComboBox.setSelectedItem(snapshot.getScope());
 		renderTranscript();
 	}
 
@@ -667,15 +707,21 @@ class AiAgentView extends JPanel implements ObjectView
 	{
 		private final AiAgent	agent;
 		private final String	message;
+		/**
+		 * The scope the message has been sent with. It applies to the whole request, even if the user selects
+		 * another scope in the meantime.
+		 */
+		private final Scope		scope;
 
 		/**
 		 * The progress and the result of a discarded request are not shown.
 		 */
 		private boolean			discarded;
 
-		Request(AiAgent agent, String message) {
+		Request(AiAgent agent, String message, Scope scope) {
 			this.agent = agent;
 			this.message = message;
+			this.scope = scope;
 		}
 
 		boolean isDiscarded() {

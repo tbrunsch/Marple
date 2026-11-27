@@ -50,9 +50,17 @@ class ClaudeCodeAgent implements AiAgent
 	private static final int			MAX_SUMMARY_LENGTH		= 200;
 	private static final Gson			GSON					= new GsonBuilder().disableHtmlEscaping().create();
 	private static final Gson			PRETTY_GSON				= new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
+	/**
+	 * Appended to the system prompt if the agent has been started in an empty directory
+	 */
+	private static final String			NO_SOURCE_CODE_PROMPT	= "\n\n# Working directory\n"
+		+ "Your working directory is an empty temporary directory: The source code of the inspected application is not available. "
+		+ "Before creating or changing files, ask the user where they should be stored (unless the user has already told you) "
+		+ "and use absolute paths.";
 
 	private final String				executable;
 	private final Path					workingDirectory;
+	private final boolean				sourceCodeAvailable;
 	/**
 	 * Maps the available built-in tools to whether they require approval
 	 */
@@ -77,12 +85,13 @@ class ClaudeCodeAgent implements AiAgent
 	private ClaudeCodeProcess			currentProcess;
 	private State						state					= State.IDLE;
 
-	ClaudeCodeAgent(String executable, Path workingDirectory, Map<String, Boolean> tools, List<String> additionalArguments, AiAgentEnvironment environment, @Nullable Object resumeState) {
+	ClaudeCodeAgent(String executable, Path workingDirectory, boolean sourceCodeAvailable, Map<String, Boolean> tools, List<String> additionalArguments, AiAgentEnvironment environment, @Nullable Object resumeState) {
 		String sessionIdToResume = resumeState instanceof ClaudeCodeResumeState
 			? ((ClaudeCodeResumeState) resumeState).getSessionId()
 			: null;
 		this.executable = executable;
 		this.workingDirectory = workingDirectory;
+		this.sourceCodeAvailable = sourceCodeAvailable;
 		this.tools = tools;
 		this.additionalArguments = additionalArguments;
 		this.environment = environment;
@@ -343,7 +352,8 @@ class ClaudeCodeAgent implements AiAgent
 		try {
 			McpEndpoint endpoint = environment.getMcpEndpoint();
 			Path mcpConfigFile = ClaudeCodeProcess.writeTempFile("marple-mcp-", ".json", createMcpConfig(endpoint), tempFiles);
-			Path systemPromptFile = ClaudeCodeProcess.writeTempFile("marple-prompt-", ".txt", environment.getSystemPrompt(), tempFiles);
+			String systemPrompt = sourceCodeAvailable ? environment.getSystemPrompt() : environment.getSystemPrompt() + NO_SOURCE_CODE_PROMPT;
+			Path systemPromptFile = ClaudeCodeProcess.writeTempFile("marple-prompt-", ".txt", systemPrompt, tempFiles);
 
 			List<String> command = new ArrayList<>();
 			command.add(executable);
