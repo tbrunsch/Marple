@@ -33,4 +33,14 @@ class ClaudeCodeAgentFactoryImpl implements AiAgentFactory
 	public AiAgent createAgent(AiAgentEnvironment environment, @Nullable Object resumeState) {
 		return new ClaudeCodeAgent(executable, workingDirectory, sourceCodeAvailable, tools, additionalArguments, environment, resumeState);
 	}
+
+	@Override
+	public Path getWorkingDirectory() {
+		return workingDirectory;
+	}
+
+	@Override
+	public boolean isSourceCodeAvailable() {
+		return sourceCodeAvailable;
+	}
 }

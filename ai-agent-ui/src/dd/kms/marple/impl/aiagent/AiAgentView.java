@@ -14,6 +14,7 @@ import javax.swing.text.DefaultEditorKit;
 import javax.swing.text.html.HTMLEditorKit;
 import javax.swing.text.html.StyleSheet;
 import java.awt.*;
+import java.awt.datatransfer.StringSelection;
 import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
@@ -22,6 +23,7 @@ import java.awt.event.WindowEvent;
 import java.io.IOException;
 import java.io.StringReader;
 import java.io.UncheckedIOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -123,7 +125,7 @@ class AiAgentView extends JPanel implements ObjectView
 		session = new AiSession(settings, agentFactory, context, permissionHandler, thisValue);
 		observeAgentContext(session.getAgentContext());
 
-		createLayout();
+		createLayout(agentFactory);
 		addListeners();
 		settings.addAutoApproveListener(autoApproveListener);
 		onAutoApproveChanged();
@@ -150,7 +152,7 @@ class AiAgentView extends JPanel implements ObjectView
 		}
 	}
 
-	private void createLayout() {
+	private void createLayout(AiAgentFactory agentFactory) {
 		JPanel buttonBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 2));
 		buttonBar.add(clearSessionButton);
 		buttonBar.add(stopButton);
@@ -197,6 +199,10 @@ class AiAgentView extends JPanel implements ObjectView
 		JPanel inputPanel = new JPanel(new BorderLayout(0, 2));
 		inputPanel.add(inputHeaderPanel, BorderLayout.NORTH);
 		inputPanel.add(new JScrollPane(inputArea), BorderLayout.CENTER);
+		Path workingDirectory = agentFactory.getWorkingDirectory();
+		if (workingDirectory != null) {
+			inputPanel.add(createWorkingDirectoryPanel(workingDirectory, agentFactory.isSourceCodeAvailable()), BorderLayout.SOUTH);
+		}
 
 		JSplitPane splitPane = new JSplitPane(JSplitPane.VERTICAL_SPLIT, transcriptScrollPane, inputPanel);
 		splitPane.setResizeWeight(1.0);
@@ -204,6 +210,34 @@ class AiAgentView extends JPanel implements ObjectView
 
 		add(toolBar, BorderLayout.NORTH);
 		add(splitPane, BorderLayout.CENTER);
+	}
+
+	/**
+	 * Shows the agent's working directory, so the user knows where files with relative paths are located. This
+	 * is particularly important for temporary directories, which the user would not find otherwise.
+	 */
+	private static JPanel createWorkingDirectoryPanel(Path workingDirectory, boolean sourceCodeAvailable) {
+		String path = workingDirectory.toAbsolutePath().normalize().toString();
+		JLabel titleLabel = new JLabel("Working directory:");
+		JLabel pathLabel = new JLabel(path);
+		pathLabel.setToolTipText(path);
+
+		JButton copyButton = new JButton("Copy");
+		copyButton.setMargin(new Insets(0, 4, 0, 4));
+		copyButton.setToolTipText("Copies the path of the working directory to the clipboard");
+		copyButton.addActionListener(e -> Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(path), null));
+
+		JPanel eastPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 5, 0));
+		if (!sourceCodeAvailable) {
+			eastPanel.add(new JLabel("(temporary, source code not available)"));
+		}
+		eastPanel.add(copyButton);
+
+		JPanel panel = new JPanel(new BorderLayout(5, 0));
+		panel.add(titleLabel, BorderLayout.WEST);
+		panel.add(pathLabel, BorderLayout.CENTER);
+		panel.add(eastPanel, BorderLayout.EAST);
+		return panel;
 	}
 
 	private void addListeners() {
