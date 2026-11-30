@@ -36,6 +36,10 @@ public class SnapshotPanel extends JPanel implements Disposable
 	private final JButton				saveButton			= new JButton("Save");
 	private final JButton				copyButton			= new JButton("Copy to clipboard");
 
+	/**
+	 * The current snapshot or {@code null} if there is none (e.g., because the target is too large)
+	 */
+	@Nullable
 	private BufferedImage				screenshot;
 
 	private WeakReference<Object>		lastSnapshotTarget	= new WeakReference<>(null);
@@ -60,6 +64,7 @@ public class SnapshotPanel extends JPanel implements Disposable
 		setPreferredSize(new Dimension(400, 400));
 
 		addListeners();
+		updateButtons();
 	}
 
 	private void addListeners() {
@@ -85,9 +90,21 @@ public class SnapshotPanel extends JPanel implements Disposable
 	public <T> void takeSnapshot(T snapshotTarget, Function<T, BufferedImage> snapshotFunction) {
 		lastSnapshotTarget = new WeakReference<>(snapshotTarget);
 		lastSnapshotTimeMs = System.currentTimeMillis();
-		this.screenshot = snapshotFunction.apply(snapshotTarget);
 		currentObjectPanel.setCurrentObject(snapshotTarget);
-		imagePanel.setImage(screenshot);
+		try {
+			screenshot = snapshotFunction.apply(snapshotTarget);
+			imagePanel.setImage(screenshot);
+		} catch (SnapshotException e) {
+			// the message is shown instead of the image, so it does not interrupt the live preview
+			screenshot = null;
+			imagePanel.setMessage(e.getMessage() + (e.isTooLarge() ? ". Take a snapshot of a smaller component instead, e.g., of the viewport of a scroll pane." : ""));
+		}
+		updateButtons();
+	}
+
+	private void updateButtons() {
+		saveButton.setEnabled(screenshot != null);
+		copyButton.setEnabled(screenshot != null);
 	}
 
 	public <T> void takeLiveSnapshot(T snapshotTarget, Function<T, BufferedImage> snapshotFunction) {
@@ -101,10 +118,16 @@ public class SnapshotPanel extends JPanel implements Disposable
 	}
 
 	private void copyImageToClipboard() {
+		if (screenshot == null) {
+			return;
+		}
 		Snapshots.copyToClipboard(screenshot);
 	}
 
 	private void saveImage() {
+		if (screenshot == null) {
+			return;
+		}
 		File directory = suggestDirectoryForSaving();
 		JFileChooser fileChooser = new JFileChooser(directory);
 		fileChooser.setDialogTitle("Save Screenshot");
@@ -173,7 +196,13 @@ public class SnapshotPanel extends JPanel implements Disposable
 		}
 
 		void setImage(Image image) {
+			imageLabel.setText(null);
 			imageLabel.setIcon(new ImageIcon(image));
+		}
+
+		void setMessage(String message) {
+			imageLabel.setIcon(null);
+			imageLabel.setText("<html>" + message.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;") + "</html>");
 		}
 
 		int getImageAreaWidth() {

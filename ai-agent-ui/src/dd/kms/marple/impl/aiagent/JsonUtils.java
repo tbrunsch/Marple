@@ -73,6 +73,25 @@ public class JsonUtils
 		return element.getAsString();
 	}
 
+	/**
+	 * @return the integer or {@code null} if the member does not exist
+	 */
+	@Nullable
+	public static Integer getInteger(JsonObject object, String key) {
+		JsonElement element = get(object, key);
+		if (element == null) {
+			return null;
+		}
+		if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isNumber()) {
+			throw createTypeException(key, "an integer", element);
+		}
+		double value = element.getAsDouble();
+		if (value != Math.rint(value) || value < Integer.MIN_VALUE || value > Integer.MAX_VALUE) {
+			throw createTypeException(key, "an integer", element);
+		}
+		return (int) value;
+	}
+
 	public static boolean getBoolean(JsonObject object, String key, boolean defaultValue) {
 		JsonElement element = get(object, key);
 		if (element == null) {

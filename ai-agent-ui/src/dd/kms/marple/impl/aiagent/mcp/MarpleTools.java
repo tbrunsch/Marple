@@ -11,16 +11,25 @@ import dd.kms.marple.api.evaluator.Variable;
 import dd.kms.marple.api.settings.components.ComponentHierarchy;
 import dd.kms.marple.impl.aiagent.AgentContext;
 import dd.kms.marple.impl.common.ReflectionUtils;
+import dd.kms.marple.impl.gui.snapshot.SnapshotException;
+import dd.kms.marple.impl.gui.snapshot.Snapshots;
 import dd.kms.zenodot.api.ParseException;
 import dd.kms.zenodot.api.common.GeneralizedField;
 
 import javax.annotation.Nullable;
+import javax.imageio.ImageIO;
+import javax.swing.Icon;
+import javax.swing.JComponent;
 import java.awt.*;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.List;
 import java.util.regex.Pattern;
 
+import static dd.kms.marple.impl.aiagent.JsonUtils.getInteger;
 import static dd.kms.marple.impl.aiagent.JsonUtils.getString;
 
 /**
@@ -34,6 +43,14 @@ public class MarpleTools
 	private static final int		MAX_NUM_FIELDS			= 300;
 	private static final Pattern	IDENTIFIER_PATTERN		= Pattern.compile("[A-Za-z_$][A-Za-z0-9_$]*");
 	private static final Gson		GSON					= new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().serializeNulls().create();
+
+	/**
+	 * Maximum number of pixels of a snapshot sent to the agent (a full HD screen). Larger snapshots are scaled down.
+	 * This is enough for analyzing the layout of a window, and details can be checked via snapshots of smaller
+	 * components. Larger images would block the event dispatch thread while being encoded, need much memory in the
+	 * inspected application, and cost the agent many tokens.
+	 */
+	private static final int		MAX_SENT_PIXELS			= 1920 * 1080;
 
 	private final InspectionContext	context;
 	@Nullable
@@ -85,6 +102,24 @@ public class MarpleTools
 					"Lists all Marple variables that can be referenced in expressions: name, type, display text of the value, whether the variable is final, "
 					+ "and whether you have created it in this conversation (createdByAgent). The other variables are copies of the user's variables.",
 					args -> listVariables())
+				.runInEventDispatchThread(true)
+				.build(),
+			AiTool.builder("take_snapshot",
+					"Takes a snapshot (PNG image) of \"this\" or of the result of the specified expression, which must be a window (e.g., JFrame, JDialog, JWindow), "
+					+ "a Swing component (JComponent), an image or an icon. Use it only if a visual result cannot be checked via expressions (e.g., layout, truncated texts, overlapping components, colors), "
+					+ "if you are unsure whether a change has the intended visual effect, or if the user asks for it. "
+					+ "Components are painted offscreen, so it does not matter whether they are covered by other windows. Not included are window decorations "
+					+ "(title bar, border), natively rendered content (e.g., AWT Canvas, OpenGL) and popups (e.g., open combo box lists, tool tips), which are separate windows. "
+					+ "Snapshots with more than " + MAX_SENT_PIXELS + " pixels (full HD) are scaled down keeping the aspect ratio. "
+					+ "Large images cost many tokens; use maxWidth and maxHeight to scale them down further. "
+					+ "If an image is too large for you (e.g., rejected or scaled down by your environment), request it again with smaller maxWidth and maxHeight. "
+					+ "The image you see may be smaller than imageWidth x imageHeight if your environment scales large images down. "
+					+ "Relative positions (fractions of width and height) are the same in all sizes. "
+					+ "Prefer snapshots of the smallest relevant component: they show more details at lower cost.",
+					args -> takeSnapshot(getString(args, "expression"), getInteger(args, "maxWidth"), getInteger(args, "maxHeight")))
+				.parameter("expression", "string", "Optional Zenodot expression evaluated in the context of \"this\". If omitted, a snapshot of \"this\" is taken.", false)
+				.parameter("maxWidth", "integer", "Optional maximum width of the image in pixels (default: no limit except for the maximum number of pixels). Larger snapshots are scaled down keeping the aspect ratio, smaller ones are not scaled up.", false)
+				.parameter("maxHeight", "integer", "Optional maximum height of the image in pixels (default: no limit except for the maximum number of pixels). Larger snapshots are scaled down keeping the aspect ratio, smaller ones are not scaled up.", false)
 				.runInEventDispatchThread(true)
 				.build(),
 			AiTool.builder("delete_variable",
@@ -254,6 +289,91 @@ public class MarpleTools
 		JsonObject result = new JsonObject();
 		result.add("variables", variables);
 		return success(result);
+	}
+
+	private AiToolResult takeSnapshot(@Nullable String expression, @Nullable Integer maxWidth, @Nullable Integer maxHeight) throws IOException {
+		int maxImageWidth = maxWidth != null ? maxWidth : Integer.MAX_VALUE;
+		int maxImageHeight = maxHeight != null ? maxHeight : Integer.MAX_VALUE;
+		if (maxImageWidth < 1 || maxImageHeight < 1) {
+			return AiToolResult.error("maxWidth and maxHeight must be positive");
+		}
+		Object target;
+		try {
+			target = getTarget(expression);
+		} catch (ParseException e) {
+			return parseError(e);
+		}
+		BufferedImage snapshot;
+		try {
+			snapshot = createSnapshot(target);
+		} catch (SnapshotException e) {
+			return AiToolResult.error(e.getMessage() + (e.isTooLarge()
+				? ". Take a snapshot of a smaller component instead, e.g., of the viewport of a scroll pane."
+				: ""));
+		}
+		if (snapshot == null) {
+			String type = target == null ? "null" : target.getClass().getName();
+			return AiToolResult.error("Cannot take a snapshot of " + type + ". Supported are windows, Swing components (JComponent), images and icons.");
+		}
+		int originalWidth = snapshot.getWidth();
+		int originalHeight = snapshot.getHeight();
+		double scale = Math.min(1.0, Math.min((double) maxImageWidth / originalWidth, (double) maxImageHeight / originalHeight));
+		scale = Math.min(scale, Math.sqrt((double) MAX_SENT_PIXELS / ((long) originalWidth * originalHeight)));
+		BufferedImage image = scale < 1.0 ? scale(snapshot, scale) : snapshot;
+
+		ByteArrayOutputStream pngData = new ByteArrayOutputStream();
+		ImageIO.write(image, "png", pngData);
+
+		JsonObject result = describeObject(target);
+		result.addProperty("originalWidth", originalWidth);
+		result.addProperty("originalHeight", originalHeight);
+		result.addProperty("imageWidth", image.getWidth());
+		result.addProperty("imageHeight", image.getHeight());
+		// the agent's environment may scale the image down again, so a fixed factor would be wrong
+		result.addProperty("note", "To map a position (x, y) in the image you see to the original, use "
+			+ "x_original = x / width_seen * originalWidth and y_original = y / height_seen * originalHeight.");
+		if (target instanceof Component && !((Component) target).isShowing()) {
+			result.addProperty("showing", false);
+		}
+		return AiToolResult.successWithImage(GSON.toJson(result), pngData.toByteArray(), "image/png");
+	}
+
+	/**
+	 * @return the snapshot or {@code null} if no snapshot can be taken of objects of this type
+	 * @throws SnapshotException if the size of the snapshot is not positive or too large (see {@link Snapshots#DEFAULT_MAX_PIXELS})
+	 */
+	@Nullable
+	private static BufferedImage createSnapshot(@Nullable Object object) {
+		if (object instanceof Window) {
+			return Snapshots.takeSnapshot((Window) object, Snapshots.DEFAULT_MAX_PIXELS);
+		}
+		if (object instanceof JComponent) {
+			return Snapshots.takeSnapshot((JComponent) object, Snapshots.DEFAULT_MAX_PIXELS);
+		}
+		if (object instanceof Image) {
+			return Snapshots.takeSnapshot((Image) object, Snapshots.DEFAULT_MAX_PIXELS);
+		}
+		if (object instanceof Icon) {
+			return Snapshots.takeSnapshot((Icon) object, Snapshots.DEFAULT_MAX_PIXELS);
+		}
+		return null;
+	}
+
+	/**
+	 * Scales the image down with area averaging, which keeps texts readable
+	 */
+	private static BufferedImage scale(BufferedImage image, double scale) {
+		int width = Math.max(1, (int) Math.round(image.getWidth() * scale));
+		int height = Math.max(1, (int) Math.round(image.getHeight() * scale));
+		Image scaledImage = image.getScaledInstance(width, height, Image.SCALE_AREA_AVERAGING);
+		BufferedImage result = new BufferedImage(width, height, image.getColorModel().hasAlpha() ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB);
+		Graphics2D g = result.createGraphics();
+		try {
+			g.drawImage(scaledImage, 0, 0, null);
+		} finally {
+			g.dispose();
+		}
+		return result;
 	}
 
 	private AiToolResult deleteVariable(String name) {

@@ -18,8 +18,20 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
+/**
+ * Takes snapshots of components, windows, images, icons, and paints. All {@code takeSnapshot} methods check the size of
+ * the snapshot right before the image is allocated and throw a {@link SnapshotException} if it is not positive or if it
+ * exceeds {@code maxPixels}. This protects against {@link OutOfMemoryError}s for huge targets, e.g., a table with many
+ * rows inside a scroll pane.
+ */
 public class Snapshots
 {
+	/**
+	 * Default for the maximum number of pixels of a snapshot (about 160 MB). It is used for the snapshots taken by
+	 * the user and by the AI agent.
+	 */
+	public static final long	DEFAULT_MAX_PIXELS	= 40_000_000L;
+
 	public static final List<ExtensionFileFilter> IMAGE_FILE_FILTERS	= Arrays.stream(ImageIO.getWriterFileSuffixes())
 		.map(String::toLowerCase)
 		.distinct()
@@ -30,7 +42,7 @@ public class Snapshots
 	/*
 	 * Adapted from Screen Image by Rob Camick (https://tips4java.wordpress.com/2008/10/13/screen-image/)
 	 */
-	public static BufferedImage takeSnapshot(JComponent component) {
+	public static BufferedImage takeSnapshot(JComponent component, long maxPixels) {
 		if (!component.isDisplayable()) {
 			Dimension size = component.getSize();
 			if (size.width == 0 || size.height == 0) {
@@ -39,7 +51,7 @@ public class Snapshots
 			layoutComponent( component );
 		}
 
-		return paintOffscreen(component, !component.isOpaque(), component::print);
+		return paintOffscreen(component, !component.isOpaque(), component::print, maxPixels);
 	}
 
 	/**
@@ -47,7 +59,7 @@ public class Snapshots
 	 * border) are not included because they are painted by the operating system. Like for components, the
 	 * window is painted offscreen, so it does not matter whether it is visible or covered by other windows.
 	 */
-	public static BufferedImage takeSnapshot(Window window) {
+	public static BufferedImage takeSnapshot(Window window, long maxPixels) {
 		if (window instanceof RootPaneContainer) {
 			JRootPane rootPane = ((RootPaneContainer) window).getRootPane();
 			Dimension windowSize = window.getSize();
@@ -55,19 +67,19 @@ public class Snapshots
 				// the window has never been shown, so its content has not been laid out: use the size of the window instead of the preferred size
 				rootPane.setSize(windowSize);
 			}
-			return takeSnapshot(rootPane);
+			return takeSnapshot(rootPane, maxPixels);
 		}
 		// AWT window
-		return paintOffscreen(window, true, window::printAll);
+		return paintOffscreen(window, true, window::printAll, maxPixels);
 	}
 
 	/**
 	 * Creates an image with the size of the component and lets {@code painter} paint the component into it.
 	 * If {@code fillBackground} is set, the image is filled with the component's background first.
 	 */
-	private static BufferedImage paintOffscreen(Component component, boolean fillBackground, Consumer<Graphics2D> painter) {
+	private static BufferedImage paintOffscreen(Component component, boolean fillBackground, Consumer<Graphics2D> painter, long maxPixels) {
 		Dimension size = component.getSize();
-		BufferedImage screenshot = new BufferedImage(Math.max(1, size.width), Math.max(1, size.height), BufferedImage.TYPE_INT_RGB);
+		BufferedImage screenshot = createImage(size.width, size.height, BufferedImage.TYPE_INT_RGB, maxPixels);
 		Graphics2D g = screenshot.createGraphics();
 		try {
 			if (fillBackground) {
@@ -94,16 +106,37 @@ public class Snapshots
 		}
 	}
 
-	public static BufferedImage takeSnapshot(Image image) {
-		BufferedImage bufferedImage = new BufferedImage(image.getWidth(null), image.getHeight(null), BufferedImage.TYPE_INT_ARGB);
+	/**
+	 * Creates the image for a snapshot after checking its size. This is the only place where images for snapshots are
+	 * allocated.
+	 *
+	 * @throws SnapshotException if the size is not positive or exceeds {@code maxPixels}
+	 */
+	private static BufferedImage createImage(int width, int height, int imageType, long maxPixels) {
+		if (width <= 0 || height <= 0) {
+			throw new SnapshotException(false, "Cannot take a snapshot: the size is " + width + "x" + height);
+		}
+		if ((long) width * height > maxPixels) {
+			throw new SnapshotException(true, "Cannot take a snapshot: the size " + width + "x" + height
+				+ " exceeds the maximum of " + maxPixels + " pixels");
+		}
+		return new BufferedImage(width, height, imageType);
+	}
+
+	/**
+	 * @throws SnapshotException if the size of the image is not known yet (e.g., because it is still being loaded) or
+	 *                           exceeds {@code maxPixels}
+	 */
+	public static BufferedImage takeSnapshot(Image image, long maxPixels) {
+		BufferedImage bufferedImage = createImage(image.getWidth(null), image.getHeight(null), BufferedImage.TYPE_INT_ARGB, maxPixels);
 		Graphics2D graphics = bufferedImage.createGraphics();
 		graphics.drawImage(image, 0, 0, null);
 		graphics.dispose();
 		return bufferedImage;
 	}
 
-	public static BufferedImage takeSnapshot(Icon icon) {
-		BufferedImage bufferedImage = new BufferedImage(icon.getIconWidth(), icon.getIconHeight(), BufferedImage.TYPE_INT_ARGB);
+	public static BufferedImage takeSnapshot(Icon icon, long maxPixels) {
+		BufferedImage bufferedImage = createImage(icon.getIconWidth(), icon.getIconHeight(), BufferedImage.TYPE_INT_ARGB, maxPixels);
 		try {
 			icon.paintIcon(null, bufferedImage.getGraphics(), 0, 0);
 		} catch (Exception ignored) {
@@ -112,8 +145,8 @@ public class Snapshots
 		return bufferedImage;
 	}
 
-	public static BufferedImage takeSnapshot(Paint paint, int width, int height) {
-		BufferedImage bufferedImage = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+	public static BufferedImage takeSnapshot(Paint paint, int width, int height, long maxPixels) {
+		BufferedImage bufferedImage = createImage(width, height, BufferedImage.TYPE_INT_ARGB, maxPixels);
 		Graphics2D graphics = bufferedImage.createGraphics();
 		graphics.setPaint(paint);
 		graphics.fillRect(0, 0, width, height);
