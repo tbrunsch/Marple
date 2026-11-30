@@ -252,6 +252,14 @@ public class McpServer
 		textContent.addProperty("text", toolResult.getText());
 		JsonArray content = new JsonArray();
 		content.add(textContent);
+		byte[] imageData = toolResult.getImageData();
+		if (imageData != null) {
+			JsonObject imageContent = new JsonObject();
+			imageContent.addProperty("type", "image");
+			imageContent.addProperty("data", Base64.getEncoder().encodeToString(imageData));
+			imageContent.addProperty("mimeType", toolResult.getImageMimeType());
+			content.add(imageContent);
+		}
 
 		JsonObject result = new JsonObject();
 		result.add("content", content);
