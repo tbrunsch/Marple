@@ -15,6 +15,7 @@ import java.io.File;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 public class Snapshots
@@ -38,20 +39,45 @@ public class Snapshots
 			layoutComponent( component );
 		}
 
+		return paintOffscreen(component, !component.isOpaque(), component::print);
+	}
+
+	/**
+	 * Takes a snapshot of the content of the window including its menu bar. The window decorations (title bar,
+	 * border) are not included because they are painted by the operating system. Like for components, the
+	 * window is painted offscreen, so it does not matter whether it is visible or covered by other windows.
+	 */
+	public static BufferedImage takeSnapshot(Window window) {
+		if (window instanceof RootPaneContainer) {
+			JRootPane rootPane = ((RootPaneContainer) window).getRootPane();
+			Dimension windowSize = window.getSize();
+			if (!window.isDisplayable() && rootPane.getWidth() == 0 && rootPane.getHeight() == 0 && windowSize.width > 0 && windowSize.height > 0) {
+				// the window has never been shown, so its content has not been laid out: use the size of the window instead of the preferred size
+				rootPane.setSize(windowSize);
+			}
+			return takeSnapshot(rootPane);
+		}
+		// AWT window
+		return paintOffscreen(window, true, window::printAll);
+	}
+
+	/**
+	 * Creates an image with the size of the component and lets {@code painter} paint the component into it.
+	 * If {@code fillBackground} is set, the image is filled with the component's background first.
+	 */
+	private static BufferedImage paintOffscreen(Component component, boolean fillBackground, Consumer<Graphics2D> painter) {
 		Dimension size = component.getSize();
 		BufferedImage screenshot = new BufferedImage(Math.max(1, size.width), Math.max(1, size.height), BufferedImage.TYPE_INT_RGB);
-		Graphics2D g = null;
+		Graphics2D g = screenshot.createGraphics();
 		try {
-			g = screenshot.createGraphics();
-			if (!component.isOpaque()) {
-				g.setColor(component.getBackground());
+			if (fillBackground) {
+				Color background = component.getBackground();
+				g.setColor(background != null ? background : Color.WHITE);
 				g.fillRect(0, 0, size.width, size.height);
 			}
-			component.print(g);
+			painter.accept(g);
 		} finally {
-			if (g != null) {
-				g.dispose();
-			}
+			g.dispose();
 		}
 		return screenshot;
 	}

@@ -89,6 +89,9 @@ public class ActionProviderBuilder
 		if (object instanceof JComponent) {
 			actionsBuilder.add(context.createSnapshotAction((JComponent) object, Snapshots::takeSnapshot));
 		}
+		if (object instanceof Window) {
+			actionsBuilder.add(context.createSnapshotAction((Window) object, Snapshots::takeSnapshot));
+		}
 		if (object instanceof Image) {
 			actionsBuilder.add(context.createSnapshotAction((Image) object, Snapshots::takeSnapshot));
 		}
