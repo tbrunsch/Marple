@@ -1,5 +1,6 @@
 package dd.kms.marple.impl.aiagent;
 
+import com.google.common.collect.ImmutableMap;
 import com.google.gson.JsonObject;
 import dd.kms.marple.api.InspectionContext;
 import dd.kms.marple.api.ObjectInspectionFramework;
@@ -42,7 +43,7 @@ public class AiSessionManualTest
 		InspectionSettings inspectionSettings = ObjectInspectionFramework.createInspectionSettingsBuilder().build();
 		InspectionContext context = new InspectionContextImpl(inspectionSettings);
 		AiAgentFactory agentFactory = ClaudeCodeAgentFactoryBuilder.create(repoRoot).build();
-		AiAgentViewSettings settings = new AiAgentViewSettings(() -> agentFactory, "");
+		AiAgentViewSettings settings = new AiAgentViewSettings(() -> agentFactory, "", ImmutableMap.of());
 
 		PermissionHandler permissionHandler = request -> {
 			System.out.println("PERMISSION REQUEST: tool=" + request.getToolName() + ", file=" + request.getFilePath());

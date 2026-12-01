@@ -1,5 +1,6 @@
 package dd.kms.marple.impl.aiagent;
 
+import com.google.common.collect.ImmutableMap;
 import dd.kms.marple.api.aiagent.backend.AiAgentFactory;
 import dd.kms.marple.api.aiagent.backend.AiAgentFactorySupplier;
 
@@ -14,12 +15,16 @@ import java.util.Objects;
  * lives as long as the registered inspection settings. "Auto approve" is deliberately not persisted: It is
  * off whenever the application is started.<br>
  * <br>
- * All methods except {@link #getSystemPrompt()} must be called on the event dispatch thread.
+ * All methods except {@link #getSystemPrompt()} and {@link #getVariableDescriptions()} must be called on the event dispatch thread.
  */
 class AiAgentViewSettings
 {
 	private final AiAgentFactorySupplier	agentFactorySupplier;
 	private final String					systemPrompt;
+	/**
+	 * Maps names of the user's variables to their descriptions (see {@link dd.kms.marple.api.aiagent.AiAgentViewUI#variableDescription(String, String)})
+	 */
+	private final ImmutableMap<String, String>	variableDescriptions;
 	/**
 	 * The factory provided by the supplier. It is {@code null} as long as the supplier has not
 	 * succeeded yet.
@@ -29,9 +34,10 @@ class AiAgentViewSettings
 	private boolean							autoApprove				= false;
 	private final List<Runnable>			autoApproveListeners	= new ArrayList<>();
 
-	AiAgentViewSettings(AiAgentFactorySupplier agentFactorySupplier, String systemPromptAddition) {
+	AiAgentViewSettings(AiAgentFactorySupplier agentFactorySupplier, String systemPromptAddition, ImmutableMap<String, String> variableDescriptions) {
 		this.agentFactorySupplier = agentFactorySupplier;
 		this.systemPrompt = createSystemPrompt(systemPromptAddition);
+		this.variableDescriptions = variableDescriptions;
 	}
 
 	private static String createSystemPrompt(@Nullable String systemPromptAddition) {
@@ -60,6 +66,14 @@ class AiAgentViewSettings
 	 */
 	String getSystemPrompt() {
 		return systemPrompt;
+	}
+
+	/**
+	 * Maps names of the user's variables to their descriptions. Like {@link #getSystemPrompt()}, this method may be
+	 * called from any thread because the map is immutable.
+	 */
+	ImmutableMap<String, String> getVariableDescriptions() {
+		return variableDescriptions;
 	}
 
 	boolean isAutoApprove() {

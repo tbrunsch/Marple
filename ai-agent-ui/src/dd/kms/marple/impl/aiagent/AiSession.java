@@ -82,7 +82,7 @@ class AiSession
 		}
 		if (mcpServer == null) {
 			List<AiTool> tools = ImmutableList.<AiTool>builder()
-				.addAll(new MarpleTools(context, thisValue, agentContext).createTools())
+				.addAll(new MarpleTools(context, thisValue, agentContext, settings.getVariableDescriptions()).createTools())
 				.addAll(new EvaluatorSettingsTools(agentContext.getEvaluator()).createTools())
 				.build();
 			mcpServer = McpServer.start(tools);

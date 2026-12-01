@@ -40,5 +40,15 @@ public interface AiAgentViewUI
 	 */
 	AiAgentViewUI systemPromptAddition(String systemPromptAddition);
 
+	/**
+	 * Describes a predefined variable, e.g., what the referenced object is and what it can be used for. The agent
+	 * receives the description when it lists the variables. Describing a variable that does not exist has no
+	 * effect. Calling this method again for the same variable replaces the description.<br>
+	 * <br>
+	 * The description refers to the user's variable: It is not returned anymore if the agent overwrites the variable
+	 * in its own evaluator during a conversation.
+	 */
+	AiAgentViewUI variableDescription(String variableName, String description);
+
 	VisualSettingsBuilder register(VisualSettingsBuilder visualSettingsBuilder);
 }

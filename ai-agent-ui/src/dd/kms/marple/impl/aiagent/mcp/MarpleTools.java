@@ -1,6 +1,7 @@
 package dd.kms.marple.impl.aiagent.mcp;
 
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Multimap;
 import com.google.gson.*;
 import dd.kms.marple.api.InspectionContext;
@@ -56,14 +57,20 @@ public class MarpleTools
 	@Nullable
 	private final Object			thisValue;
 	private final AgentContext		agentContext;
+	/**
+	 * Maps names of the user's variables to their descriptions
+	 */
+	private final ImmutableMap<String, String>	variableDescriptions;
 
 	/**
-	 * @param thisValue	the inspected object. It does not change during a conversation: A conversation belongs to one object.
+	 * @param thisValue				the inspected object. It does not change during a conversation: A conversation belongs to one object.
+	 * @param variableDescriptions	maps names of the user's variables to their descriptions
 	 */
-	public MarpleTools(InspectionContext context, @Nullable Object thisValue, AgentContext agentContext) {
+	public MarpleTools(InspectionContext context, @Nullable Object thisValue, AgentContext agentContext, ImmutableMap<String, String> variableDescriptions) {
 		this.context = context;
 		this.thisValue = thisValue;
 		this.agentContext = agentContext;
+		this.variableDescriptions = variableDescriptions;
 	}
 
 	public List<AiTool> createTools() {
@@ -100,7 +107,8 @@ public class MarpleTools
 				.build(),
 			AiTool.builder("list_variables",
 					"Lists all Marple variables that can be referenced in expressions: name, type, display text of the value, whether the variable is final, "
-					+ "and whether you have created it in this conversation (createdByAgent). The other variables are copies of the user's variables.",
+					+ "and whether you have created it in this conversation (createdByAgent). The other variables are copies of the user's variables."
+					+ (variableDescriptions.isEmpty() ? "" : " Some of them have a description that explains what they are and how to use them."),
 					args -> listVariables())
 				.runInEventDispatchThread(true)
 				.build(),
@@ -283,7 +291,13 @@ public class MarpleTools
 			variableObject.addProperty("type", variable.getType().getName());
 			variableObject.addProperty("displayText", getDisplayText(variable.getValue()));
 			variableObject.addProperty("final", variable.isFinal());
-			variableObject.addProperty("createdByAgent", agentContext.isAgentVariable(variable.getName()));
+			boolean createdByAgent = agentContext.isAgentVariable(variable.getName());
+			variableObject.addProperty("createdByAgent", createdByAgent);
+			String description = createdByAgent ? null : variableDescriptions.get(variable.getName());
+			if (description != null) {
+				// the description belongs to the user's variable: it does not apply anymore if the agent has overwritten it
+				variableObject.addProperty("description", description);
+			}
 			variables.add(variableObject);
 		}
 		JsonObject result = new JsonObject();

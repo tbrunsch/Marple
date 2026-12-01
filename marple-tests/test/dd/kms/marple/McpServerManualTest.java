@@ -1,5 +1,6 @@
 package dd.kms.marple;
 
+import com.google.common.collect.ImmutableMap;
 import dd.kms.marple.api.InspectionContext;
 import dd.kms.marple.api.ObjectInspectionFramework;
 import dd.kms.marple.api.aiagent.backend.McpEndpoint;
@@ -41,7 +42,7 @@ public class McpServerManualTest
 
 		InspectionSettings settings = ObjectInspectionFramework.createInspectionSettingsBuilder().build();
 		InspectionContext context = new InspectionContextImpl(settings);
-		McpServer server = McpServer.start(new MarpleTools(context, thisValue, new AgentContext(context.getEvaluator())).createTools());
+		McpServer server = McpServer.start(new MarpleTools(context, thisValue, new AgentContext(context.getEvaluator()), ImmutableMap.of()).createTools());
 		McpEndpoint endpoint = server.getEndpoint();
 		testFrame.addWindowListener(new java.awt.event.WindowAdapter() {
 			@Override

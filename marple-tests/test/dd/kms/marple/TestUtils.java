@@ -117,6 +117,8 @@ class TestUtils
 
 		AiAgentViewUI.create(() -> ClaudeCodeAgentFactoryBuilder.create(findRepositoryRoot()).build())
 			.systemPromptAddition("The inspected application is Marple's test application (module marple-tests).")
+			.variableDescription("testFrame", "The main window of the test application")
+			.variableDescription("testData", "Object with fields and methods of all kinds of types and modifiers for testing Marple's inspection features")
 			.register(visualSettingsBuilder);
 
 		VisualSettings visualSettings = visualSettingsBuilder
