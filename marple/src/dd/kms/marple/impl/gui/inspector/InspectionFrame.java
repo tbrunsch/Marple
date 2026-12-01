@@ -187,26 +187,46 @@ public class InspectionFrame extends JFrame implements ObjectView
 		GuiCommons.reevaluateButtonAction(nextButton);
 
 		if (!isVisible()) {
-			widenToFitViews();
+			enlargeToFitViews();
 		}
 
 		setVisible(true);
 	}
 
 	/**
-	 * Widens the frame (up to the screen width) if the views do not fit horizontally, such that no horizontal
-	 * scroll bar is shown initially. The frame is not narrowed.
+	 * Enlarges the frame (up to the usable screen size) if the views do not fit, such that no scroll bars are shown
+	 * initially. The frame is not shrunk.<br>
+	 * <br>
+	 * The height is adjusted first: A vertical scroll bar reduces the width of the viewport, so the missing width
+	 * can only be determined correctly when the views fit vertically.
 	 */
-	private void widenToFitViews() {
+	private void enlargeToFitViews() {
+		Rectangle usableScreenBounds = getUsableScreenBounds();
 		validate();
-		int missingWidth = viewPane.getPreferredSize().width - viewScrollPane.getViewport().getWidth();
-		if (missingWidth <= 0) {
-			return;
+		int missingHeight = viewPane.getPreferredSize().height - viewScrollPane.getViewport().getHeight();
+		if (missingHeight > 0) {
+			setSize(getWidth(), Math.min(getHeight() + missingHeight, usableScreenBounds.height));
+			validate();
 		}
+		int missingWidth = viewPane.getPreferredSize().width - viewScrollPane.getViewport().getWidth();
+		if (missingWidth > 0) {
+			setSize(Math.min(getWidth() + missingWidth, usableScreenBounds.width), getHeight());
+			validate();
+		}
+	}
+
+	/**
+	 * Returns the bounds of the screen without areas reserved by the operating system (e.g., the task bar)
+	 */
+	private Rectangle getUsableScreenBounds() {
 		GraphicsConfiguration graphicsConfiguration = getGraphicsConfiguration();
-		int maxWidth = graphicsConfiguration != null ? graphicsConfiguration.getBounds().width : Toolkit.getDefaultToolkit().getScreenSize().width;
-		setSize(Math.min(getWidth() + missingWidth, maxWidth), getHeight());
-		validate();
+		if (graphicsConfiguration == null) {
+			return new Rectangle(Toolkit.getDefaultToolkit().getScreenSize());
+		}
+		Rectangle bounds = graphicsConfiguration.getBounds();
+		Insets screenInsets = Toolkit.getDefaultToolkit().getScreenInsets(graphicsConfiguration);
+		return new Rectangle(bounds.x + screenInsets.left, bounds.y + screenInsets.top,
+			bounds.width - screenInsets.left - screenInsets.right, bounds.height - screenInsets.top - screenInsets.bottom);
 	}
 
 	/**
