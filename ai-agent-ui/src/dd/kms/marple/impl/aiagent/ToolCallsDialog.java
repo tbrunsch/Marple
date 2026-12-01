@@ -27,7 +27,10 @@ import java.util.function.IntConsumer;
 import java.util.function.Predicate;
 
 /**
- * Non-modal dialog that lists the tool calls of the current conversation with their complete parameters.
+ * Non-modal dialog that lists the tool calls of the current conversation with their complete parameters. It lists
+ * all tool calls the agent reports, not only those of Marple's MCP server: Built-in tools of the agent (e.g.,
+ * {@code Read} or {@code Edit}) and tools of other MCP servers ({@code mcp__<server>__<tool>}) are listed as well.
+ * Calls that have been rejected (by the user or automatically) are also listed.
  * <ul>
  *     <li>
  *         Column "#": the number of the tool call. Clicking a number highlights the tool call in the transcript.
@@ -95,7 +98,8 @@ class ToolCallsDialog extends JDialog
 			}
 		});
 
-		JLabel hintLabel = new JLabel("Click a number to highlight the tool call in the transcript. Right-click a column header to filter.");
+		JLabel hintLabel = new JLabel("<html>All tool calls of the agent: Marple's tools, the agent's built-in tools (e.g., Read) and tools of other MCP servers (mcp__&lt;server&gt;__&lt;tool&gt;), including rejected calls.<br>"
+			+ "Click a number to highlight the tool call in the transcript. Right-click a column header to filter.</html>");
 		hintLabel.setForeground(Color.GRAY);
 
 		JPanel contentPanel = new JPanel(new BorderLayout(0, 5));

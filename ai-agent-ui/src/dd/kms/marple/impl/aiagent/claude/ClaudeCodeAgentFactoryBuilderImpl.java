@@ -2,6 +2,7 @@ package dd.kms.marple.impl.aiagent.claude;
 
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
+import com.google.common.collect.ImmutableSet;
 import dd.kms.marple.api.aiagent.backend.AiAgentFactory;
 import dd.kms.marple.api.aiagent.claude.ClaudeCodeAgentFactoryBuilder;
 
@@ -11,9 +12,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.regex.Pattern;
 
 public class ClaudeCodeAgentFactoryBuilderImpl implements ClaudeCodeAgentFactoryBuilder
 {
@@ -23,6 +27,16 @@ public class ClaudeCodeAgentFactoryBuilderImpl implements ClaudeCodeAgentFactory
 	 * requires the same directory.
 	 */
 	private static final String			EMPTY_DIRECTORY_NAME	= "marple-ai-agent";
+	/**
+	 * Built-in tools that are required for reading the resources of MCP servers. Marple's MCP server does not provide
+	 * resources, so they are only made available if other MCP servers are used.
+	 */
+	private static final List<String>	MCP_RESOURCE_TOOLS		= ImmutableList.of("ListMcpResourcesTool", "ReadMcpResourceTool");
+	/**
+	 * Characters allowed in names of MCP servers. The names become part of the tool names in {@code --allowedTools},
+	 * so separators like commas, spaces, and parentheses must not occur.
+	 */
+	private static final Pattern		MCP_SERVER_NAME_PATTERN	= Pattern.compile("[A-Za-z0-9_.-]+");
 
 	@Nullable
 	private final Path					workingDirectory;
@@ -32,6 +46,8 @@ public class ClaudeCodeAgentFactoryBuilderImpl implements ClaudeCodeAgentFactory
 	 */
 	private final Map<String, Boolean>	tools					= new LinkedHashMap<>();
 	private List<String>				additionalArguments		= ImmutableList.of();
+	private boolean						useConfiguredMcpServers	= false;
+	private final Set<String>			allowedMcpServers		= new LinkedHashSet<>();
 
 	public ClaudeCodeAgentFactoryBuilderImpl(@Nullable Path workingDirectory) {
 		this.workingDirectory = workingDirectory;
@@ -62,6 +78,21 @@ public class ClaudeCodeAgentFactoryBuilderImpl implements ClaudeCodeAgentFactory
 	}
 
 	@Override
+	public ClaudeCodeAgentFactoryBuilder useConfiguredMcpServers(boolean useConfiguredMcpServers) {
+		this.useConfiguredMcpServers = useConfiguredMcpServers;
+		return this;
+	}
+
+	@Override
+	public ClaudeCodeAgentFactoryBuilder allowMcpServer(String serverName) {
+		if (!MCP_SERVER_NAME_PATTERN.matcher(serverName).matches()) {
+			throw new IllegalArgumentException("Invalid name of an MCP server: '" + serverName + "'");
+		}
+		allowedMcpServers.add(serverName);
+		return this;
+	}
+
+	@Override
 	public ClaudeCodeAgentFactoryBuilder additionalArguments(List<String> additionalArguments) {
 		this.additionalArguments = ImmutableList.copyOf(additionalArguments);
 		return this;
@@ -74,7 +105,12 @@ public class ClaudeCodeAgentFactoryBuilderImpl implements ClaudeCodeAgentFactory
 		if (!Files.isDirectory(directory)) {
 			throw new IOException("The working directory '" + directory + "' does not exist or is not a directory");
 		}
-		return new ClaudeCodeAgentFactoryImpl(executable, directory, sourceCodeAvailable, ImmutableMap.copyOf(tools), additionalArguments);
+		Map<String, Boolean> effectiveTools = new LinkedHashMap<>(tools);
+		if (useConfiguredMcpServers) {
+			// reading resources does not change anything => no approval (unless the tools have been registered explicitly)
+			MCP_RESOURCE_TOOLS.forEach(tool -> effectiveTools.putIfAbsent(tool, false));
+		}
+		return new ClaudeCodeAgentFactoryImpl(executable, directory, sourceCodeAvailable, ImmutableMap.copyOf(effectiveTools), additionalArguments, useConfiguredMcpServers, ImmutableSet.copyOf(allowedMcpServers));
 	}
 
 	private static Path createEmptyDirectory() throws IOException {

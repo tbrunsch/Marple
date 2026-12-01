@@ -64,6 +64,68 @@ public interface ClaudeCodeAgentFactoryBuilder
 	ClaudeCodeAgentFactoryBuilder addTool(String tool, boolean requiresApproval);
 
 	/**
+	 * Specifies whether the agents may use the MCP servers configured in Claude Code's configuration in addition to
+	 * Marple's own MCP server. Default: {@code false}: Claude Code is started with {@code --strict-mcp-config}, so only
+	 * Marple's MCP server is available.<br>
+	 * <br>
+	 * If enabled, then Claude Code loads all MCP servers it would load in the working directory:
+	 * <ul>
+	 *     <li>
+	 *         Servers configured with user scope (e.g., via {@code claude mcp add --scope user}) are always available.
+	 *     </li>
+	 *     <li>
+	 *         Servers configured with local scope or in a {@code .mcp.json} file (project scope) are only available if the
+	 *         working directory is the corresponding project directory. Agents without working directory
+	 *         (see {@link #create(Path)}) only see servers with user scope. Servers in a {@code .mcp.json} file must have
+	 *         been approved for the project in Claude Code.
+	 *     </li>
+	 * </ul>
+	 * Permissions:
+	 * <ul>
+	 *     <li>
+	 *         Every call of a tool of these servers requires the user's approval, unless the server is allowed via
+	 *         {@link #allowMcpServer(String)}. These approvals are not affected by the scope "Running application",
+	 *         but by "Auto approve".
+	 *     </li>
+	 *     <li>
+	 *         The resources of these servers can be read without approval: The built-in tools {@code ListMcpResourcesTool}
+	 *         and {@code ReadMcpResourceTool} are made available automatically.
+	 *     </li>
+	 * </ul>
+	 * The system prompt only describes Marple's MCP server. The agent sees the tools of the other servers, but it decides
+	 * on its own whether to use them. If a server should be used for certain questions, describe it in the system prompt
+	 * addition (see {@link dd.kms.marple.api.aiagent.AiAgentViewUI#systemPromptAddition(String)}) and reference it by the
+	 * name it has been configured with. Its tools are called {@code mcp__<server name>__<tool name>}. Example:
+	 * <pre>
+	 * The MCP server "docs" provides the user manual of the inspected application as resources. Read the relevant
+	 * resources before answering questions about how to use the application.
+	 * </pre>
+	 * Note: Content of other servers (e.g., web pages) can contain instructions that make the agent misuse its access to
+	 * the inspected application (e.g., evaluating arbitrary expressions).
+	 */
+	ClaudeCodeAgentFactoryBuilder useConfiguredMcpServers(boolean useConfiguredMcpServers);
+
+	/**
+	 * Allows the agents to call all tools of the specified MCP server without asking the user. By default, every call
+	 * of a tool of an MCP server other than Marple's own server requires approval.<br>
+	 * <br>
+	 * This only has an effect if the server is available, i.e., if it is configured in Claude Code's configuration and
+	 * {@link #useConfiguredMcpServers(boolean)} is enabled, or if it is specified via {@code --mcp-config} in the
+	 * {@link #additionalArguments(List) additional arguments}. Allowing a server that is not available has no effect.
+	 * In the latter case, the built-in tools for reading resources ({@code ListMcpResourcesTool} and
+	 * {@code ReadMcpResourceTool}) are not made available automatically: Register them via {@link #addTool(String, boolean)}
+	 * if needed.<br>
+	 * <br>
+	 * Note: Only allow servers whose tools cannot do harm, e.g., read-only servers. Content of the server (e.g., web pages)
+	 * can contain instructions that make the agent misuse its access to the inspected application.
+	 *
+	 * @param serverName	the name the server has been configured with (the {@code <server name>} in the tool names
+	 *                      {@code mcp__<server name>__<tool name>})
+	 * @throws IllegalArgumentException if the name is empty or contains characters that are not allowed in server names
+	 */
+	ClaudeCodeAgentFactoryBuilder allowMcpServer(String serverName);
+
+	/**
 	 * Additional command line arguments, e.g., {@code --model <model>}
 	 */
 	ClaudeCodeAgentFactoryBuilder additionalArguments(List<String> additionalArguments);

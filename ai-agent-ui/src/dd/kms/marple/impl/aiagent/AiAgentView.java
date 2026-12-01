@@ -163,8 +163,8 @@ class AiAgentView extends JPanel implements ObjectView
 
 		clearSessionButton.setToolTipText("Discards the conversation and the variables the agent has created");
 		agentVariablesButton.setToolTipText("Shows the variables the agent has created in this conversation");
-		toolCallsButton.setToolTipText("Shows the tools the agent has called in this conversation with their complete parameters");
-		autoApproveCheckBox.setToolTipText("Approves all requests of the agent that require approval (e.g., file changes) without asking");
+		toolCallsButton.setToolTipText("Shows all tools the agent has called in this conversation (Marple's tools, built-in tools, and tools of other MCP servers) with their complete parameters");
+		autoApproveCheckBox.setToolTipText("Approves all requests of the agent that require approval (e.g., file changes or calls of tools of other MCP servers) without asking");
 
 		JPanel toolBar = new JPanel(new BorderLayout());
 		toolBar.add(buttonBar, BorderLayout.CENTER);

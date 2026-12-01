@@ -64,9 +64,10 @@ class SwingPermissionHandler implements PermissionHandler
 			return PermissionDecision.allow();
 		}
 		String reason = dialog.getRejectionReason();
+		String rejected = "The user rejected the " + (request.isFileChange() ? "change" : "tool call");
 		return PermissionDecision.deny(reason.isEmpty()
-			? "The user rejected the change."
-			: "The user rejected the change: " + reason);
+			? rejected + "."
+			: rejected + ": " + reason);
 	}
 
 	private static class ApprovalDialog extends JDialog

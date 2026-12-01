@@ -66,6 +66,15 @@ class ClaudeCodeAgent implements AiAgent
 	 */
 	private final Map<String, Boolean>	tools;
 	private final List<String>			additionalArguments;
+	/**
+	 * If {@code true}, then the MCP servers configured in Claude Code's configuration are loaded in addition to Marple's
+	 * MCP server. Calls of their tools require approval unless the server is allowed (see {@link #allowedMcpServers}).
+	 */
+	private final boolean				useConfiguredMcpServers;
+	/**
+	 * MCP servers (other than Marple's) whose tools may be called without approval
+	 */
+	private final Set<String>			allowedMcpServers;
 	private final AiAgentEnvironment	environment;
 
 	/**
@@ -85,7 +94,7 @@ class ClaudeCodeAgent implements AiAgent
 	private ClaudeCodeProcess			currentProcess;
 	private State						state					= State.IDLE;
 
-	ClaudeCodeAgent(String executable, Path workingDirectory, boolean sourceCodeAvailable, Map<String, Boolean> tools, List<String> additionalArguments, AiAgentEnvironment environment, @Nullable Object resumeState) {
+	ClaudeCodeAgent(String executable, Path workingDirectory, boolean sourceCodeAvailable, Map<String, Boolean> tools, List<String> additionalArguments, boolean useConfiguredMcpServers, Set<String> allowedMcpServers, AiAgentEnvironment environment, @Nullable Object resumeState) {
 		String sessionIdToResume = resumeState instanceof ClaudeCodeResumeState
 			? ((ClaudeCodeResumeState) resumeState).getSessionId()
 			: null;
@@ -94,6 +103,8 @@ class ClaudeCodeAgent implements AiAgent
 		this.sourceCodeAvailable = sourceCodeAvailable;
 		this.tools = tools;
 		this.additionalArguments = additionalArguments;
+		this.useConfiguredMcpServers = useConfiguredMcpServers;
+		this.allowedMcpServers = allowedMcpServers;
 		this.environment = environment;
 		this.sessionId = sessionIdToResume != null ? sessionIdToResume : UUID.randomUUID().toString();
 		this.sessionExists = sessionIdToResume != null;
@@ -362,10 +373,15 @@ class ClaudeCodeAgent implements AiAgent
 			command.addAll(Arrays.asList("--output-format", "stream-json"));
 			command.add("--verbose");
 			command.addAll(Arrays.asList("--mcp-config", mcpConfigFile.toString()));
-			command.add("--strict-mcp-config");
+			if (!useConfiguredMcpServers) {
+				command.add("--strict-mcp-config");
+			}
 			// tools that require approval are not allowed explicitly => Claude Code asks the permission prompt tool
 			List<String> allowedTools = new ArrayList<>();
 			allowedTools.add("mcp__" + environment.getMcpServerName());
+			for (String server : allowedMcpServers) {
+				allowedTools.add("mcp__" + server);
+			}
 			tools.forEach((tool, requiresApproval) -> {
 				if (!requiresApproval) {
 					allowedTools.add(tool);
@@ -441,10 +457,13 @@ class ClaudeCodeAgent implements AiAgent
 				}
 			}
 			decision = environment.getPermissionHandler().requestPermission(new PermissionRequest(toolName, filePath, createPreview(toolName, input)));
+		} else if (isToolOfOtherMcpServer(toolName)) {
+			// tools of other MCP servers do not change files (as far as we know) => not affected by the scope
+			decision = environment.getPermissionHandler().requestPermission(new PermissionRequest(toolName, null, createPreview(toolName, input)));
 		} else {
 			/*
-			 * Safety net: Only tools that have been registered with approval should reach this tool. Others
-			 * are either not available or allowed without asking.
+			 * Safety net: Only tools that have been registered with approval and tools of other MCP servers should
+			 * reach this tool. Others are either not available or allowed without asking.
 			 */
 			decision = PermissionDecision.deny("The tool '" + toolName + "' is not available in Marple.");
 		}
@@ -458,6 +477,16 @@ class ClaudeCodeAgent implements AiAgent
 			response.addProperty("message", decision.getDenyMessage());
 		}
 		return AiToolResult.success(GSON.toJson(response));
+	}
+
+	/**
+	 * Returns {@code true} if the tool belongs to an MCP server other than Marple's, e.g., from Claude Code's configuration
+	 * (see {@link #useConfiguredMcpServers}) or from an {@code --mcp-config} in the additional arguments. Tools of Marple's
+	 * MCP server and of allowed servers are allowed without asking, so they never require approval.
+	 */
+	private boolean isToolOfOtherMcpServer(String toolName) {
+		return toolName.startsWith("mcp__")
+			&& !toolName.startsWith("mcp__" + environment.getMcpServerName() + "__");
 	}
 
 	private String createPreview(String toolName, JsonObject input) {
