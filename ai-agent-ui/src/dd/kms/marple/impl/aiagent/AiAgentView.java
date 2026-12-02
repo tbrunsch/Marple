@@ -25,6 +25,7 @@ import java.io.StringReader;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -54,6 +55,7 @@ class AiAgentView extends JPanel implements ObjectView
 
 	private static final int	MAX_CONTEXT_DISPLAY_LENGTH	= 200;
 	private static final String	TOOL_CALLS_LINK_PREFIX		= "toolcalls:";
+	private static final String	SUGGESTION_LINK_PREFIX		= "suggestion:";
 	private static final String	TOOL_CALL_ANCHOR_PREFIX		= "toolcall-";
 	/**
 	 * The content of {@code AiAgentView.css} with placeholders (see {@link #loadTranscriptStyleRules(StyleSheet)})
@@ -77,6 +79,12 @@ class AiAgentView extends JPanel implements ObjectView
 	private final JEditorPane			transcriptPane			= new JEditorPane();
 	private final JTextArea				inputArea				= new JTextArea(4, 40);
 	private final JComboBox<Scope>		scopeComboBox			= new JComboBox<>(Scope.values());
+	private final JCheckBox				suggestionsCheckBox		= new JCheckBox("Suggestions");
+	/**
+	 * The follow-up messages the agent has suggested in its last answer. They are shown below the transcript
+	 * until the next message is sent.
+	 */
+	private List<String>				suggestions				= Collections.emptyList();
 
 	private final Runnable				autoApproveListener		= this::onAutoApproveChanged;
 	private final Runnable				agentVariablesListener	= this::updateAgentVariablesButton;
@@ -188,7 +196,10 @@ class AiAgentView extends JPanel implements ObjectView
 		scopeComboBox.setToolTipText(createScopeToolTip());
 		JLabel scopeLabel = new JLabel("Scope:");
 		scopeLabel.setLabelFor(scopeComboBox);
+		suggestionsCheckBox.setSelected(settings.isSuggestionsEnabled());
+		suggestionsCheckBox.setToolTipText("Lets the agent suggest follow-up messages, which you can send by clicking on them");
 		JPanel scopePanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 5, 0));
+		scopePanel.add(suggestionsCheckBox);
 		scopePanel.add(scopeLabel);
 		scopePanel.add(scopeComboBox);
 
@@ -244,6 +255,7 @@ class AiAgentView extends JPanel implements ObjectView
 		stopButton.addActionListener(e -> stop());
 		clearSessionButton.addActionListener(e -> clearSession());
 		autoApproveCheckBox.addActionListener(e -> settings.setAutoApprove(autoApproveCheckBox.isSelected()));
+		suggestionsCheckBox.addActionListener(e -> settings.setSuggestionsEnabled(suggestionsCheckBox.isSelected()));
 		agentVariablesButton.addActionListener(e -> showAgentVariables());
 		toolCallsButton.addActionListener(e -> showToolCalls());
 		transcriptPane.addHyperlinkListener(this::onHyperlinkEvent);
@@ -255,7 +267,7 @@ class AiAgentView extends JPanel implements ObjectView
 		inputArea.getActionMap().put("send", new AbstractAction() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				send();
+				sendInput();
 			}
 		});
 	}
@@ -338,12 +350,21 @@ class AiAgentView extends JPanel implements ObjectView
 	/*
 	 * Requests
 	 */
-	private void send() {
-		String message = inputArea.getText().trim();
-		if (state != State.IDLE || message.isEmpty() || session == null) {
-			return;
+	private void sendInput() {
+		if (send(inputArea.getText())) {
+			inputArea.setText("");
 		}
-		inputArea.setText("");
+	}
+
+	/**
+	 * Returns whether the message has been accepted. It is rejected if it is empty or if a request is running.
+	 */
+	private boolean send(String message) {
+		message = message.trim();
+		if (state != State.IDLE || message.isEmpty() || session == null) {
+			return false;
+		}
+		suggestions = Collections.emptyList();
 		Scope scope = getSelectedScope();
 		addEntry(TranscriptEntry.createUserEntry(message, scope));
 
@@ -353,12 +374,17 @@ class AiAgentView extends JPanel implements ObjectView
 		} catch (IOException | RuntimeException e) {
 			String errorMessage = e.getMessage();
 			addEntry(TranscriptEntry.Role.ERROR, errorMessage != null ? errorMessage : e.toString());
-			return;
+			return true;
 		}
-		Request request = new Request(agent, session.createFullMessage(message, createContextLine() + "\n" + scope.getMessageLine()), scope);
+		String contextLines = createContextLine() + "\n" + scope.getMessageLine();
+		if (settings.isSuggestionsEnabled()) {
+			contextLines += "\n" + AiAgentAnswer.SUGGESTIONS_REQUEST_LINE;
+		}
+		Request request = new Request(agent, session.createFullMessage(message, contextLines), scope);
 		currentRequest = request;
 		setState(State.RUNNING);
 		request.execute();
+		return true;
 	}
 
 	private void onRequestFinished(Request request) {
@@ -371,8 +397,9 @@ class AiAgentView extends JPanel implements ObjectView
 		setState(State.IDLE);
 		if (!request.isDiscarded()) {
 			try {
-				String answer = request.get();
-				addEntry(TranscriptEntry.Role.AGENT, answer);
+				AiAgentAnswer answer = AiAgentAnswer.parse(request.get());
+				suggestions = answer.getSuggestions();
+				addEntry(TranscriptEntry.Role.AGENT, answer.getText());
 			} catch (InterruptedException e) {
 				addEntry(TranscriptEntry.Role.INFO, "The request has been interrupted.");
 			} catch (ExecutionException e) {
@@ -410,6 +437,7 @@ class AiAgentView extends JPanel implements ObjectView
 		session.reset();
 		observeAgentContext(session.getAgentContext());
 		transcript.clear();
+		suggestions = Collections.emptyList();
 		renderTranscript();
 	}
 
@@ -524,6 +552,14 @@ class AiAgentView extends JPanel implements ObjectView
 					break;
 			}
 		}
+		if (!suggestions.isEmpty()) {
+			html.append("<div class=\"suggestions\">Suggestions:");
+			for (int i = 0; i < suggestions.size(); i++) {
+				html.append("<br>&rarr; <a href=\"").append(SUGGESTION_LINK_PREFIX).append(i).append("\">")
+					.append(MarkdownToHtml.escape(suggestions.get(i))).append("</a>");
+			}
+			html.append("</div>");
+		}
 		html.append("</body></html>");
 		transcriptPane.setText(html.toString());
 		if (scrollToEnd) {
@@ -579,7 +615,16 @@ class AiAgentView extends JPanel implements ObjectView
 
 	private void onHyperlinkEvent(HyperlinkEvent e) {
 		String description = e.getDescription();
-		if (e.getEventType() != HyperlinkEvent.EventType.ACTIVATED || description == null || !description.startsWith(TOOL_CALLS_LINK_PREFIX)) {
+		if (e.getEventType() != HyperlinkEvent.EventType.ACTIVATED || description == null) {
+			return;
+		}
+		if (description.startsWith(SUGGESTION_LINK_PREFIX)) {
+			// sent directly without touching the input field, so a draft there is kept
+			int index = Integer.parseInt(description.substring(SUGGESTION_LINK_PREFIX.length()));
+			send(suggestions.get(index));
+			return;
+		}
+		if (!description.startsWith(TOOL_CALLS_LINK_PREFIX)) {
 			return;
 		}
 		String[] range = description.substring(TOOL_CALLS_LINK_PREFIX.length()).split("-");

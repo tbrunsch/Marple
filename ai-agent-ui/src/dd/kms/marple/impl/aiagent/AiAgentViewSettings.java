@@ -32,6 +32,10 @@ class AiAgentViewSettings
 	@Nullable
 	private AiAgentFactory					agentFactory;
 	private boolean							autoApprove				= false;
+	/**
+	 * Whether the agent is asked to suggest follow-up messages (see {@link AiAgentAnswer}). It is not persisted either.
+	 */
+	private boolean							suggestionsEnabled		= true;
 	private final List<Runnable>			autoApproveListeners	= new ArrayList<>();
 
 	AiAgentViewSettings(AiAgentFactorySupplier agentFactorySupplier, String systemPromptAddition, ImmutableMap<String, String> variableDescriptions) {
@@ -74,6 +78,14 @@ class AiAgentViewSettings
 	 */
 	ImmutableMap<String, String> getVariableDescriptions() {
 		return variableDescriptions;
+	}
+
+	boolean isSuggestionsEnabled() {
+		return suggestionsEnabled;
+	}
+
+	void setSuggestionsEnabled(boolean suggestionsEnabled) {
+		this.suggestionsEnabled = suggestionsEnabled;
 	}
 
 	boolean isAutoApprove() {
