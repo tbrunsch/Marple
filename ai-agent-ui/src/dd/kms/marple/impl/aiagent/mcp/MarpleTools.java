@@ -43,7 +43,8 @@ public class MarpleTools
 	private static final int		MAX_DISPLAY_TEXT_LENGTH	= 500;
 	private static final int		MAX_NUM_FIELDS			= 300;
 	private static final Pattern	IDENTIFIER_PATTERN		= Pattern.compile("[A-Za-z_$][A-Za-z0-9_$]*");
-	private static final Gson		GSON					= new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().serializeNulls().create();
+	private static final String		EXPRESSION_DESCRIPTION	= "Optional Zenodot expression evaluated in the context of \"this\" (default: \"this\").";
+	private static final Gson		GSON					=new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().serializeNulls().create();
 
 	/**
 	 * Maximum number of pixels of a snapshot sent to the agent (a full HD screen). Larger snapshots are scaled down.
@@ -76,62 +77,56 @@ public class MarpleTools
 	public List<AiTool> createTools() {
 		return ImmutableList.of(
 			AiTool.builder("get_object_info",
-					"Returns information about \"this\" (the object the user inspects in Marple) or about the result of the specified expression: "
+					"Returns information about \"this\" or the result of the expression: "
 					+ "class, superclasses, all implemented interfaces, display text, identity hash code and whether it is a java.awt.Component.",
 					args -> getObjectInfo(getString(args, "expression")))
-				.parameter("expression", "string", "Optional Zenodot expression evaluated in the context of \"this\". If omitted, information about \"this\" is returned.", false)
+				.parameter("expression", "string", EXPRESSION_DESCRIPTION, false)
 				.runInEventDispatchThread(true)
 				.build(),
 			AiTool.builder("get_component_hierarchy",
 					"Returns the component hierarchy from the root window down to \"this\" or to the result of the specified expression, which must be a java.awt.Component. "
 					+ "For each component it lists the fields of components in the hierarchy that reference it. These fields indicate where in the source code the component is created or held.",
 					args -> getComponentHierarchy(getString(args, "expression")))
-				.parameter("expression", "string", "Optional Zenodot expression evaluated in the context of \"this\" that yields a component. If omitted, the hierarchy of \"this\" is returned.", false)
+				.parameter("expression", "string", "Optional Zenodot expression evaluated in the context of \"this\" that yields a component (default: \"this\").", false)
 				.runInEventDispatchThread(true)
 				.build(),
 			AiTool.builder("get_fields",
 					"Returns the fields (including inherited and private ones) of \"this\" or of the result of the specified expression: name, declaring class, declared type, runtime type of the value and display text of the value.",
 					args -> getFields(getString(args, "expression")))
-				.parameter("expression", "string", "Optional Zenodot expression evaluated in the context of \"this\". If omitted, the fields of \"this\" are returned.", false)
+				.parameter("expression", "string", EXPRESSION_DESCRIPTION, false)
 				.runInEventDispatchThread(true)
 				.build(),
 			AiTool.builder("evaluate_expression",
-					"Evaluates a single Zenodot expression (Java-like syntax) in the context of \"this\" (fields and methods of \"this\" can be accessed directly or via \"this.\") and returns the runtime type and display text of the result. "
-					+ "Expressions may have side effects, e.g., changing Swing components (remember to call revalidate()/repaint()). "
-					+ "Follow the Zenodot rules in the system prompt. "
-					+ "Optionally, the result is stored in a Marple variable that can be referenced by its name in later expressions.",
+					"Evaluates a single Zenodot expression in the context of \"this\" and returns the runtime type and display text of the result. "
+					+ "Expressions may have side effects, e.g., changing Swing components (remember to call revalidate()/repaint()).",
 					args -> evaluateExpression(getRequiredString(args, "expression"), getString(args, "variableName")))
 				.parameter("expression", "string", "The expression to evaluate", true)
-				.parameter("variableName", "string", "Optional name of a variable the result should be stored in. An existing variable with that name is replaced.", false)
+				.parameter("variableName", "string", "Optional name of a variable to store the result in; it can be referenced by name in later expressions. An existing variable with that name is replaced.", false)
 				.runInEventDispatchThread(true)
 				.build(),
 			AiTool.builder("list_variables",
 					"Lists all Marple variables that can be referenced in expressions: name, type, display text of the value, whether the variable is final, "
-					+ "and whether you have created it in this conversation (createdByAgent). The other variables are copies of the user's variables."
+					+ "and whether you have created it in this conversation (createdByAgent)."
 					+ (variableDescriptions.isEmpty() ? "" : " Some of them have a description that explains what they are and how to use them."),
 					args -> listVariables())
 				.runInEventDispatchThread(true)
 				.build(),
 			AiTool.builder("take_snapshot",
-					"Takes a snapshot (PNG image) of \"this\" or of the result of the specified expression, which must be a window (e.g., JFrame, JDialog, JWindow), "
+					"Takes a snapshot (PNG image) of \"this\" or of the result of the expression, which must be a window (e.g., JFrame, JDialog, JWindow), "
 					+ "a Swing component (JComponent), an image or an icon. Use it only if a visual result cannot be checked via expressions (e.g., layout, truncated texts, overlapping components, colors), "
-					+ "if you are unsure whether a change has the intended visual effect, or if the user asks for it. "
-					+ "Components are painted offscreen, so it does not matter whether they are covered by other windows. Not included are window decorations "
-					+ "(title bar, border), natively rendered content (e.g., AWT Canvas, OpenGL) and popups (e.g., open combo box lists, tool tips), which are separate windows. "
-					+ "Snapshots with more than " + MAX_SENT_PIXELS + " pixels (full HD) are scaled down keeping the aspect ratio. "
-					+ "Large images cost many tokens; use maxWidth and maxHeight to scale them down further. "
-					+ "If an image is too large for you (e.g., rejected or scaled down by your environment), request it again with smaller maxWidth and maxHeight. "
-					+ "The image you see may be smaller than imageWidth x imageHeight if your environment scales large images down. "
-					+ "Relative positions (fractions of width and height) are the same in all sizes. "
-					+ "Prefer snapshots of the smallest relevant component: they show more details at lower cost.",
+					+ "if you are unsure whether a change has the intended visual effect, or if the user asks for it. Prefer snapshots of the smallest relevant component. "
+					+ "Covered components are captured too. Not included are window decorations (title bar, border), natively rendered content (e.g., AWT Canvas, OpenGL) "
+					+ "and popups (e.g., open combo box lists, tool tips), which are separate windows. "
+					+ "Snapshots with more than " + MAX_SENT_PIXELS + " pixels are scaled down keeping the aspect ratio. "
+					+ "Use maxWidth and maxHeight to scale them down further, e.g., if an image is too large for you.",
 					args -> takeSnapshot(getString(args, "expression"), getInteger(args, "maxWidth"), getInteger(args, "maxHeight")))
-				.parameter("expression", "string", "Optional Zenodot expression evaluated in the context of \"this\". If omitted, a snapshot of \"this\" is taken.", false)
-				.parameter("maxWidth", "integer", "Optional maximum width of the image in pixels (default: no limit except for the maximum number of pixels). Larger snapshots are scaled down keeping the aspect ratio, smaller ones are not scaled up.", false)
-				.parameter("maxHeight", "integer", "Optional maximum height of the image in pixels (default: no limit except for the maximum number of pixels). Larger snapshots are scaled down keeping the aspect ratio, smaller ones are not scaled up.", false)
+				.parameter("expression", "string", EXPRESSION_DESCRIPTION, false)
+				.parameter("maxWidth", "integer", "Optional maximum width of the image in pixels", false)
+				.parameter("maxHeight", "integer", "Optional maximum height of the image in pixels", false)
 				.runInEventDispatchThread(true)
 				.build(),
 			AiTool.builder("delete_variable",
-					"Deletes a Marple variable. Deleting a copy of a variable of the user does not affect the user's variable.",
+					"Deletes a Marple variable.",
 					args -> deleteVariable(getRequiredString(args, "name")))
 				.parameter("name", "string", "Name of the variable to delete", true)
 				.runInEventDispatchThread(true)

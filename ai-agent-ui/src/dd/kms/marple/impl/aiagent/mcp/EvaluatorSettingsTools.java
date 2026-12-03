@@ -41,7 +41,7 @@ public class EvaluatorSettingsTools
 				.build(),
 			AiTool.builder("set_minimum_access",
 					"Sets the minimum access modifier of fields and/or methods that can be accessed in expressions, e.g., PRIVATE to access all members. "
-					+ "Only use this for analyzing the application state, not for changing it. The change only affects your evaluator, not the user's.",
+					+ "Only use this for analyzing the application state, not for changing it.",
 					args -> setMinimumAccess(getEnum(args, "fields", AccessModifier.class), getEnum(args, "methods", AccessModifier.class)))
 				.parameter("fields", AccessModifier.class, "Minimum access modifier for fields", false)
 				.parameter("methods", AccessModifier.class, "Minimum access modifier for methods", false)
