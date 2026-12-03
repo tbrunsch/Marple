@@ -40,11 +40,19 @@ import static dd.kms.marple.impl.aiagent.JsonUtils.getString;
  */
 public class MarpleTools
 {
-	private static final int		MAX_DISPLAY_TEXT_LENGTH	= 500;
-	private static final int		MAX_NUM_FIELDS			= 300;
-	private static final Pattern	IDENTIFIER_PATTERN		= Pattern.compile("[A-Za-z_$][A-Za-z0-9_$]*");
-	private static final String		EXPRESSION_DESCRIPTION	= "Optional Zenodot expression evaluated in the context of \"this\" (default: \"this\").";
-	private static final Gson		GSON					=new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().serializeNulls().create();
+	private static final int		MAX_DISPLAY_TEXT_LENGTH			= 500;
+	/**
+	 * Maximum length of display texts in lists (fields, component hierarchy). Display texts of Swing components
+	 * contain their {@code toString()} representation, which is long and rarely relevant there.
+	 */
+	private static final int		MAX_LIST_DISPLAY_TEXT_LENGTH	= 150;
+	private static final int		MAX_NUM_FIELDS					= 300;
+	private static final Pattern	IDENTIFIER_PATTERN				= Pattern.compile("[A-Za-z_$][A-Za-z0-9_$]*");
+	private static final String		EXPRESSION_DESCRIPTION			= "Optional Zenodot expression evaluated in the context of \"this\" (default: \"this\").";
+	/**
+	 * Compact JSON: Pretty printing would only cost the agent tokens
+	 */
+	private static final Gson		GSON							= new GsonBuilder().disableHtmlEscaping().serializeNulls().create();
 
 	/**
 	 * Maximum number of pixels of a snapshot sent to the agent (a full HD screen). Larger snapshots are scaled down.
@@ -78,7 +86,7 @@ public class MarpleTools
 		return ImmutableList.of(
 			AiTool.builder("get_object_info",
 					"Returns information about \"this\" or the result of the expression: "
-					+ "class, superclasses, all implemented interfaces, display text, identity hash code and whether it is a java.awt.Component.",
+					+ "class, superclasses (without java.lang.Object), all implemented interfaces, display text and identity hash code.",
 					args -> getObjectInfo(getString(args, "expression")))
 				.parameter("expression", "string", EXPRESSION_DESCRIPTION, false)
 				.runInEventDispatchThread(true)
@@ -91,7 +99,8 @@ public class MarpleTools
 				.runInEventDispatchThread(true)
 				.build(),
 			AiTool.builder("get_fields",
-					"Returns the fields (including inherited and private ones) of \"this\" or of the result of the specified expression: name, declaring class, declared type, runtime type of the value and display text of the value.",
+					"Returns the fields (including inherited and private ones) of \"this\" or of the result of the expression, grouped by declaring class: "
+					+ "name, modifiers, declared type, runtime type of the value (only if it differs) and display text of the value.",
 					args -> getFields(getString(args, "expression")))
 				.parameter("expression", "string", EXPRESSION_DESCRIPTION, false)
 				.runInEventDispatchThread(true)
@@ -105,8 +114,8 @@ public class MarpleTools
 				.runInEventDispatchThread(true)
 				.build(),
 			AiTool.builder("list_variables",
-					"Lists all Marple variables that can be referenced in expressions: name, type, display text of the value, whether the variable is final, "
-					+ "and whether you have created it in this conversation (createdByAgent)."
+					"Lists all Marple variables that can be referenced in expressions: name, type, display text of the value, "
+					+ "and the flags final and createdByAgent (you have created it in this conversation), which are only listed if true."
 					+ (variableDescriptions.isEmpty() ? "" : " Some of them have a description that explains what they are and how to use them."),
 					args -> listVariables())
 				.runInEventDispatchThread(true)
@@ -143,8 +152,11 @@ public class MarpleTools
 		}
 		JsonObject result = describeObject(target);
 		if (target != null) {
+			// decimal like in the display texts ("<simple class name>@<identity hash code>")
+			result.addProperty("identityHashCode", System.identityHashCode(target));
+
 			JsonArray superclasses = new JsonArray();
-			for (Class<?> superclass = target.getClass().getSuperclass(); superclass != null; superclass = superclass.getSuperclass()) {
+			for (Class<?> superclass = target.getClass().getSuperclass(); superclass != null && superclass != Object.class; superclass = superclass.getSuperclass()) {
 				superclasses.add(superclass.getName());
 			}
 			result.add("superclasses", superclasses);
@@ -154,7 +166,6 @@ public class MarpleTools
 				interfaces.add(implementedInterface.getName());
 			}
 			result.add("interfaces", interfaces);
-			result.addProperty("isComponent", target instanceof Component);
 		}
 		return success(result);
 	}
@@ -179,22 +190,20 @@ public class MarpleTools
 		Multimap<Object, GeneralizedField> referencingFields = ObjectInspectionFramework.findReferencingFields(hierarchy);
 		List<Object> components = hierarchy.getComponents();
 
+		// the order (root first) is described in the tool description
 		JsonArray entries = new JsonArray();
-		for (int i = 0; i < components.size(); i++) {
-			Object component = components.get(i);
-			JsonObject entry = describeObject(component);
-			entry.addProperty("depth", i);
+		for (Object component : components) {
+			JsonObject entry = describeObject(component, MAX_LIST_DISPLAY_TEXT_LENGTH);
 			JsonArray fields = new JsonArray();
 			for (GeneralizedField field : referencingFields.get(component)) {
 				fields.add(field.getDeclaringClass().getName() + "." + field.getName());
 			}
-			entry.add("referencedByFields", fields);
+			if (fields.size() > 0) {
+				entry.add("referencedByFields", fields);
+			}
 			entries.add(entry);
 		}
-		JsonObject result = new JsonObject();
-		result.addProperty("description", "Hierarchy from the root (depth 0) to the requested component (last entry)");
-		result.add("components", entries);
-		return success(result);
+		return success(entries);
 	}
 
 	private AiToolResult getFields(@Nullable String expression) {
@@ -207,10 +216,12 @@ public class MarpleTools
 		if (target == null) {
 			return AiToolResult.error("The object is null");
 		}
-		JsonArray fields = new JsonArray();
+		// fields are grouped by declaring class such that each class name is listed only once
+		JsonArray classes = new JsonArray();
 		int numFields = 0;
 		boolean truncated = false;
 		for (Class<?> clazz = target.getClass(); clazz != null && !truncated; clazz = clazz.getSuperclass()) {
+			JsonArray fields = new JsonArray();
 			for (Field field : clazz.getDeclaredFields()) {
 				if (field.isSynthetic()) {
 					continue;
@@ -221,10 +232,16 @@ public class MarpleTools
 				}
 				fields.add(describeField(field, target));
 			}
+			if (fields.size() > 0) {
+				JsonObject classObject = new JsonObject();
+				classObject.addProperty("declaringClass", clazz.getName());
+				classObject.add("fields", fields);
+				classes.add(classObject);
+			}
 		}
 		JsonObject result = new JsonObject();
 		result.add("object", describeObject(target));
-		result.add("fields", fields);
+		result.add("fieldsByClass", classes);
 		if (truncated) {
 			result.addProperty("note", "Only the first " + MAX_NUM_FIELDS + " fields are listed");
 		}
@@ -246,14 +263,17 @@ public class MarpleTools
 	private JsonObject describeField(Field field, Object target) {
 		JsonObject fieldObject = new JsonObject();
 		fieldObject.addProperty("name", field.getName());
-		fieldObject.addProperty("declaringClass", field.getDeclaringClass().getName());
 		fieldObject.addProperty("declaredType", field.getGenericType().getTypeName());
 		fieldObject.addProperty("modifiers", Modifier.toString(field.getModifiers()));
 		try {
 			field.setAccessible(true);
 			Object value = field.get(Modifier.isStatic(field.getModifiers()) ? null : target);
-			fieldObject.addProperty("runtimeType", value == null ? null : value.getClass().getName());
-			fieldObject.addProperty("displayText", getDisplayText(value));
+			// the runtime type of null and of primitive values (wrapper classes) adds no information
+			Class<?> fieldType = field.getType();
+			if (value != null && !fieldType.isPrimitive() && value.getClass() != fieldType) {
+				fieldObject.addProperty("runtimeType", value.getClass().getName());
+			}
+			fieldObject.addProperty("displayText", getDisplayText(value, MAX_LIST_DISPLAY_TEXT_LENGTH));
 		} catch (Throwable t) {
 			fieldObject.addProperty("error", "Cannot access field: " + t);
 		}
@@ -270,12 +290,10 @@ public class MarpleTools
 		} catch (ParseException e) {
 			return parseError(e);
 		}
-		JsonObject result = describeObject(value);
 		if (variableName != null) {
 			agentContext.store(variableName, value);
-			result.addProperty("storedInVariable", variableName);
 		}
-		return success(result);
+		return success(describeObject(value));
 	}
 
 	private AiToolResult listVariables() {
@@ -285,9 +303,13 @@ public class MarpleTools
 			variableObject.addProperty("name", variable.getName());
 			variableObject.addProperty("type", variable.getType().getName());
 			variableObject.addProperty("displayText", getDisplayText(variable.getValue()));
-			variableObject.addProperty("final", variable.isFinal());
+			if (variable.isFinal()) {
+				variableObject.addProperty("final", true);
+			}
 			boolean createdByAgent = agentContext.isAgentVariable(variable.getName());
-			variableObject.addProperty("createdByAgent", createdByAgent);
+			if (createdByAgent) {
+				variableObject.addProperty("createdByAgent", true);
+			}
 			String description = createdByAgent ? null : variableDescriptions.get(variable.getName());
 			if (description != null) {
 				// the description belongs to the user's variable: it does not apply anymore if the agent has overwritten it
@@ -333,11 +355,11 @@ public class MarpleTools
 		ByteArrayOutputStream pngData = new ByteArrayOutputStream();
 		ImageIO.write(image, "png", pngData);
 
-		JsonObject result = describeObject(target);
+		// the agent knows what it took a snapshot of: the class suffices
+		JsonObject result = new JsonObject();
+		result.addProperty("class", target.getClass().getName());
 		result.addProperty("originalWidth", originalWidth);
 		result.addProperty("originalHeight", originalHeight);
-		result.addProperty("imageWidth", image.getWidth());
-		result.addProperty("imageHeight", image.getHeight());
 		// the agent's environment may scale the image down again, so a fixed factor would be wrong
 		result.addProperty("note", "To map a position (x, y) in the image you see to the original, use "
 			+ "x_original = x / width_seen * originalWidth and y_original = y / height_seen * originalHeight.");
@@ -392,6 +414,13 @@ public class MarpleTools
 	}
 
 	private JsonObject describeObject(@Nullable Object object) {
+		return describeObject(object, MAX_DISPLAY_TEXT_LENGTH);
+	}
+
+	/**
+	 * The identity hash code is not listed separately: The display text usually contains it.
+	 */
+	private JsonObject describeObject(@Nullable Object object, int maxDisplayTextLength) {
 		JsonObject description = new JsonObject();
 		if (object == null) {
 			description.add("class", JsonNull.INSTANCE);
@@ -399,12 +428,15 @@ public class MarpleTools
 			return description;
 		}
 		description.addProperty("class", object.getClass().getName());
-		description.addProperty("displayText", getDisplayText(object));
-		description.addProperty("identityHashCode", Integer.toHexString(System.identityHashCode(object)));
+		description.addProperty("displayText", getDisplayText(object, maxDisplayTextLength));
 		return description;
 	}
 
 	private String getDisplayText(@Nullable Object object) {
+		return getDisplayText(object, MAX_DISPLAY_TEXT_LENGTH);
+	}
+
+	private String getDisplayText(@Nullable Object object, int maxLength) {
 		String displayText;
 		try {
 			displayText = context.getDisplayText(object);
@@ -414,9 +446,9 @@ public class MarpleTools
 		if (displayText == null) {
 			return "null";
 		}
-		return displayText.length() <= MAX_DISPLAY_TEXT_LENGTH
+		return displayText.length() <= maxLength
 			? displayText
-			: displayText.substring(0, MAX_DISPLAY_TEXT_LENGTH) + "... (truncated)";
+			: displayText.substring(0, maxLength) + "... (truncated)";
 	}
 
 	private AiToolResult success(JsonElement result) {
