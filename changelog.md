@@ -2,6 +2,7 @@
 
 ## v0.6.0
 
+  - switched to Zenodot 0.5 (consolidation of supported unary and binary operators for all types, new binary operators with assignment (+=, -= etc.)
   - new "AI Agent" tab in the inspection window
 
 ## v0.5.1
