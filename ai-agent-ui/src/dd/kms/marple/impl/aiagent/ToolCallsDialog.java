@@ -11,13 +11,13 @@ import dd.kms.marple.impl.gui.table.ActionProviderRenderer;
 import dd.kms.marple.impl.gui.table.ColumnDescription;
 import dd.kms.marple.impl.gui.table.ColumnDescriptionBuilder;
 import dd.kms.marple.impl.gui.table.ListBasedTable;
+import dd.kms.zenodot.api.common.Nullable;
 
-import javax.annotation.Nullable;
 import javax.swing.*;
 import javax.swing.table.AbstractTableModel;
+import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.TableCellRenderer;
 import javax.swing.table.TableColumnModel;
-import javax.swing.table.DefaultTableCellRenderer;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;

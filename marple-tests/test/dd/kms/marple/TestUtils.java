@@ -21,11 +21,11 @@ import dd.kms.marple.api.settings.visual.VisualSettingsBuilder;
 import dd.kms.zenodot.api.CustomHierarchyParserExtension;
 import dd.kms.zenodot.api.DirectoryCompletionExtension.CompletionTarget;
 import dd.kms.zenodot.api.common.AccessModifier;
+import dd.kms.zenodot.api.common.Nullable;
 import dd.kms.zenodot.api.settings.ObjectTreeNode;
 import dd.kms.zenodot.api.settings.ParserSettings;
 import dd.kms.zenodot.api.settings.ParserSettingsBuilder;
 
-import javax.annotation.Nullable;
 import javax.swing.*;
 import javax.swing.tree.DefaultMutableTreeNode;
 import java.awt.event.KeyEvent;
@@ -233,7 +233,8 @@ class TestUtils
 		}
 
 		@Override
-		public @Nullable Object getUserObject() {
+		@Nullable
+		public Object getUserObject() {
 			return file;
 		}
 

@@ -1,6 +1,6 @@
 package dd.kms.marple.api.aiagent.backend;
 
-import javax.annotation.Nullable;
+import dd.kms.zenodot.api.common.Nullable;
 
 /**
  * Request of the agent to perform an action that requires approval, e.g., creating or modifying a file

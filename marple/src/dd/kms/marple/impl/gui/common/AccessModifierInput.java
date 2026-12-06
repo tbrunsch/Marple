@@ -10,7 +10,8 @@ import java.util.HashSet;
 import java.util.Set;
 
 import static dd.kms.marple.impl.gui.common.GuiCommons.DEFAULT_INSETS;
-import static java.awt.GridBagConstraints.*;
+import static java.awt.GridBagConstraints.HORIZONTAL;
+import static java.awt.GridBagConstraints.WEST;
 
 public class AccessModifierInput extends JPanel
 {

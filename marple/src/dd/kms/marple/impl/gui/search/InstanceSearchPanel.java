@@ -15,8 +15,8 @@ import dd.kms.marple.impl.instancesearch.settings.SearchSettings;
 import dd.kms.marple.impl.instancesearch.settings.SearchSettingsBuilders;
 import dd.kms.zenodot.api.CompiledLambdaExpression;
 import dd.kms.zenodot.api.ParseException;
+import dd.kms.zenodot.api.common.Nullable;
 
-import javax.annotation.Nullable;
 import javax.swing.*;
 import javax.swing.border.TitledBorder;
 import javax.swing.tree.*;

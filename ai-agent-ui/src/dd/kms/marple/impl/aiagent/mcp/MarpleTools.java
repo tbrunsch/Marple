@@ -16,11 +16,10 @@ import dd.kms.marple.impl.gui.snapshot.SnapshotException;
 import dd.kms.marple.impl.gui.snapshot.Snapshots;
 import dd.kms.zenodot.api.ParseException;
 import dd.kms.zenodot.api.common.GeneralizedField;
+import dd.kms.zenodot.api.common.Nullable;
 
-import javax.annotation.Nullable;
 import javax.imageio.ImageIO;
-import javax.swing.Icon;
-import javax.swing.JComponent;
+import javax.swing.*;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;

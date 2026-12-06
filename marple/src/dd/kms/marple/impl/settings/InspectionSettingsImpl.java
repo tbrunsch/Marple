@@ -9,8 +9,8 @@ import dd.kms.marple.api.settings.components.ComponentHierarchyModel;
 import dd.kms.marple.api.settings.evaluation.EvaluationSettings;
 import dd.kms.marple.api.settings.keys.KeySettings;
 import dd.kms.marple.api.settings.visual.VisualSettings;
+import dd.kms.zenodot.api.common.Nullable;
 
-import javax.annotation.Nullable;
 import java.nio.file.Path;
 
 class InspectionSettingsImpl implements InspectionSettings

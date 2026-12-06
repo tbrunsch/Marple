@@ -18,8 +18,9 @@ import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.MutableTreeNode;
 import java.awt.*;
 import java.awt.event.MouseEvent;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
-import java.util.*;
 import java.util.stream.Collectors;
 
 import static dd.kms.marple.impl.gui.common.GuiCommons.DEFAULT_INSETS;

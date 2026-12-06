@@ -2,9 +2,9 @@ package dd.kms.marple.impl.aiagent;
 
 import dd.kms.marple.api.evaluator.ExpressionEvaluator;
 import dd.kms.marple.api.evaluator.Variable;
+import dd.kms.zenodot.api.common.Nullable;
 import dd.kms.zenodot.api.settings.EvaluationMode;
 
-import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;

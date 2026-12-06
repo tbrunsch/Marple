@@ -1,9 +1,9 @@
 package dd.kms.marple.api.evaluator;
 
 import dd.kms.zenodot.api.ParseException;
+import dd.kms.zenodot.api.common.Nullable;
 import dd.kms.zenodot.api.settings.ParserSettings;
 
-import javax.annotation.Nullable;
 import java.util.List;
 
 public interface ExpressionEvaluator

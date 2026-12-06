@@ -1,9 +1,9 @@
 package dd.kms.marple.api.settings.evaluation;
 
 import dd.kms.marple.api.InspectionContext;
+import dd.kms.zenodot.api.common.Nullable;
 import org.w3c.dom.Element;
 
-import javax.annotation.Nullable;
 import javax.swing.*;
 import java.io.IOException;
 

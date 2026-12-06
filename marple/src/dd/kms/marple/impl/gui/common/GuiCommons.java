@@ -2,8 +2,8 @@ package dd.kms.marple.impl.gui.common;
 
 import dd.kms.marple.api.settings.keys.KeyRepresentation;
 import dd.kms.zenodot.api.common.AccessModifier;
+import dd.kms.zenodot.api.common.Nullable;
 
-import javax.annotation.Nullable;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.ActionEvent;
