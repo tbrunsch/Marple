@@ -8,8 +8,8 @@ import dd.kms.marple.api.settings.keys.KeyRepresentation;
 import dd.kms.marple.framework.common.PreferenceUtils;
 import dd.kms.marple.impl.gui.common.ExceptionFormatter;
 import dd.kms.marple.impl.gui.table.*;
+import dd.kms.zenodot.api.common.Nullable;
 
-import javax.annotation.Nullable;
 import javax.swing.*;
 import javax.swing.table.TableColumnModel;
 import java.awt.*;

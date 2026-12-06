@@ -1,8 +1,7 @@
 package dd.kms.marple.impl.gui.common;
 
 import dd.kms.zenodot.api.ParseException;
-
-import javax.annotation.Nullable;
+import dd.kms.zenodot.api.common.Nullable;
 
 public class ExceptionFormatter
 {

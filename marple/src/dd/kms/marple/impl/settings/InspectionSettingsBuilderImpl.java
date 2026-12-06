@@ -13,8 +13,8 @@ import dd.kms.marple.api.settings.keys.KeySettings;
 import dd.kms.marple.api.settings.keys.KeySettingsBuilder;
 import dd.kms.marple.api.settings.visual.VisualSettings;
 import dd.kms.marple.api.settings.visual.VisualSettingsBuilder;
+import dd.kms.zenodot.api.common.Nullable;
 
-import javax.annotation.Nullable;
 import java.nio.file.Path;
 
 public class InspectionSettingsBuilderImpl implements InspectionSettingsBuilder

@@ -8,7 +8,6 @@ import dd.kms.zenodot.api.result.codecompletions.CodeCompletionMethod;
 import org.fife.ui.autocomplete.Completion;
 import org.fife.ui.autocomplete.ParameterizedCompletion;
 
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;

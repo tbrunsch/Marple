@@ -2,8 +2,8 @@ package dd.kms.marple.impl.gui.actionprovidertree.inspectiontree;
 
 import dd.kms.marple.api.InspectionContext;
 import dd.kms.marple.impl.actions.Actions;
+import dd.kms.zenodot.api.common.Nullable;
 
-import javax.annotation.Nullable;
 import java.util.List;
 
 /**

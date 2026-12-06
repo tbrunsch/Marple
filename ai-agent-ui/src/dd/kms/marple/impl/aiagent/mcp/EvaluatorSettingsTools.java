@@ -5,10 +5,10 @@ import dd.kms.marple.api.aiagent.backend.AiTool;
 import dd.kms.marple.api.aiagent.backend.AiToolResult;
 import dd.kms.marple.api.evaluator.ExpressionEvaluator;
 import dd.kms.zenodot.api.common.AccessModifier;
+import dd.kms.zenodot.api.common.Nullable;
 import dd.kms.zenodot.api.settings.ParserSettings;
 import dd.kms.zenodot.api.settings.ParserSettingsBuilder;
 
-import javax.annotation.Nullable;
 import java.util.List;
 
 import static dd.kms.marple.impl.aiagent.JsonUtils.getEnum;

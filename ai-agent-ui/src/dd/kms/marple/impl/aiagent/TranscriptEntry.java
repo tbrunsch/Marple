@@ -1,8 +1,7 @@
 package dd.kms.marple.impl.aiagent;
 
 import com.google.gson.JsonObject;
-
-import javax.annotation.Nullable;
+import dd.kms.zenodot.api.common.Nullable;
 
 /**
  * An immutable entry of the transcript. Entries with role {@link Role#USER} additionally contain the scope

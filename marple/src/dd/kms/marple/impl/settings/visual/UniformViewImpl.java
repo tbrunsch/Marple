@@ -2,8 +2,8 @@ package dd.kms.marple.impl.settings.visual;
 
 import com.google.common.collect.ImmutableList;
 import dd.kms.marple.api.settings.visual.UniformView;
+import dd.kms.zenodot.api.common.Nullable;
 
-import javax.annotation.Nullable;
 import java.lang.reflect.Array;
 import java.util.AbstractList;
 import java.util.List;

@@ -1,8 +1,8 @@
 package dd.kms.marple.impl.aiagent;
 
 import com.google.common.collect.ImmutableList;
+import dd.kms.zenodot.api.common.Nullable;
 
-import javax.annotation.Nullable;
 import java.util.List;
 
 /**

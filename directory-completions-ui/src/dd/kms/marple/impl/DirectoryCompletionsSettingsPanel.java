@@ -5,8 +5,8 @@ import dd.kms.marple.api.gui.Disposable;
 import dd.kms.marple.framework.common.PreferenceUtils;
 import dd.kms.marple.framework.common.UniformDocumentListener;
 import dd.kms.zenodot.api.DirectoryCompletionExtension.CompletionTarget;
+import dd.kms.zenodot.api.common.Nullable;
 
-import javax.annotation.Nullable;
 import javax.swing.*;
 import javax.swing.event.DocumentListener;
 import javax.swing.event.ListSelectionListener;

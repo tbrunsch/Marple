@@ -4,9 +4,9 @@ import dd.kms.marple.api.evaluator.StringHistory;
 import dd.kms.marple.api.settings.keys.KeyRepresentation;
 import dd.kms.marple.framework.common.UniformDocumentListener;
 import dd.kms.marple.impl.gui.common.GuiCommons;
+import dd.kms.zenodot.api.common.Nullable;
 import org.fife.ui.autocomplete.AutoCompletion;
 
-import javax.annotation.Nullable;
 import javax.swing.*;
 import javax.swing.text.JTextComponent;
 import java.awt.*;

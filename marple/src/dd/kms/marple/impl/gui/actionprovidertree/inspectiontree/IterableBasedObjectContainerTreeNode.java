@@ -4,8 +4,8 @@ import com.google.common.collect.ImmutableList;
 import dd.kms.marple.api.InspectionContext;
 import dd.kms.marple.impl.actions.Actions;
 import dd.kms.marple.impl.common.ReflectionUtils;
+import dd.kms.zenodot.api.common.Nullable;
 
-import javax.annotation.Nullable;
 import java.util.Collection;
 import java.util.Iterator;
 import java.util.List;
@@ -17,9 +17,10 @@ class IterableBasedObjectContainerTreeNode extends AbstractInspectionTreeNode
 
 	private static final int	UNKNOWN_SIZE		= -1;
 
-	private final Iterable<?>					keys;
-	private final @Nullable Function<Object, ?>	elementAccessor;
-	private final int							size;
+	private final Iterable<?>			keys;
+	@Nullable
+	private final Function<Object, ?>	elementAccessor;
+	private final int					size;
 
 	IterableBasedObjectContainerTreeNode(@Nullable String fieldName, Object container, Iterable<?> keys, @Nullable Function<Object, ?> elementAccessor, InspectionContext context, List<ViewOption> alternativeViews) {
 		super(fieldName, container, context, alternativeViews);

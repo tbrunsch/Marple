@@ -1,6 +1,7 @@
 package dd.kms.marple.api.aiagent.backend;
 
-import javax.annotation.Nullable;
+import dd.kms.zenodot.api.common.Nullable;
+
 import java.nio.file.Path;
 
 /**

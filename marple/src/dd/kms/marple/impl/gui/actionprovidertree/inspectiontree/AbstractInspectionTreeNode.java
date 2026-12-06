@@ -4,8 +4,8 @@ import com.google.common.collect.ImmutableList;
 import dd.kms.marple.api.InspectionContext;
 import dd.kms.marple.impl.actions.ActionProvider;
 import dd.kms.marple.impl.actions.ActionProviderBuilder;
+import dd.kms.zenodot.api.common.Nullable;
 
-import javax.annotation.Nullable;
 import javax.swing.*;
 import java.awt.event.MouseEvent;
 import java.util.LinkedList;
@@ -13,7 +13,8 @@ import java.util.List;
 
 abstract class AbstractInspectionTreeNode implements InspectionTreeNode
 {
-	private final @Nullable String	displayKey;
+	@Nullable
+	private final String			displayKey;
 	private final Object			object;
 	private final InspectionContext	context;
 	private final List<ViewOption>	alternativeViews;

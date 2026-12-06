@@ -9,10 +9,10 @@ import dd.kms.marple.impl.gui.evaluator.EvaluationFrame;
 import dd.kms.zenodot.api.ParseException;
 import dd.kms.zenodot.api.Parsers;
 import dd.kms.zenodot.api.Variables;
+import dd.kms.zenodot.api.common.Nullable;
 import dd.kms.zenodot.api.settings.ParserSettings;
 import dd.kms.zenodot.api.settings.ParserSettingsBuilder;
 
-import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -80,8 +80,8 @@ public class ExpressionEvaluatorImpl implements ExpressionEvaluator
 		return variables.removeIf(variable -> variable.getName().equals(name));
 	}
 
-	@Nullable
 	@Override
+	@Nullable
 	public Object evaluate(String expression, @Nullable Object thisValue) throws ParseException {
 		Variables variableCollection = ExpressionEvaluators.toVariableCollection(getVariables(), false);
 		return Parsers.createExpressionParserBuilder(parserSettings)

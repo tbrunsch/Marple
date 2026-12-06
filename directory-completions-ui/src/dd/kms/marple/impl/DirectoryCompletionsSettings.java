@@ -11,13 +11,13 @@ import dd.kms.marple.framework.common.XmlUtils;
 import dd.kms.marple.framework.common.XmlUtils.ParseException;
 import dd.kms.zenodot.api.DirectoryCompletionExtension;
 import dd.kms.zenodot.api.DirectoryCompletionExtension.CompletionTarget;
+import dd.kms.zenodot.api.common.Nullable;
 import dd.kms.zenodot.api.directories.FileDirectoryStructure;
 import dd.kms.zenodot.api.directories.PathDirectoryStructure;
 import dd.kms.zenodot.api.settings.ParserSettingsBuilder;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 
-import javax.annotation.Nullable;
 import javax.swing.*;
 import java.net.URI;
 import java.util.List;
@@ -90,8 +90,8 @@ public class DirectoryCompletionsSettings implements AdditionalEvaluationSetting
 				.setAdditionalSettings("Directory/File Completions", this);
 	}
 
-	@Nullable
 	@Override
+	@Nullable
 	public String getXmlElementName() {
 		return "DirectoryCompletionsSettings";
 	}

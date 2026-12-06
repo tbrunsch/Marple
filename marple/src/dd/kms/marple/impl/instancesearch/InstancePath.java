@@ -1,12 +1,13 @@
 package dd.kms.marple.impl.instancesearch;
 
-import javax.annotation.Nullable;
+import dd.kms.zenodot.api.common.Nullable;
 
 public class InstancePath
 {
-	private final Object					lastNodeObject;
-	private final String					lastNodeStringRepresentation;
-	private final @Nullable InstancePath	parentPath;
+	private final Object		lastNodeObject;
+	private final String		lastNodeStringRepresentation;
+	@Nullable
+	private final InstancePath	parentPath;
 
 	public InstancePath(Object object, String lastNodeStringRepresentation, @Nullable InstancePath parentPath) {
 		this.lastNodeObject = object;

@@ -1,8 +1,8 @@
 package dd.kms.marple.api.settings.visual;
 
 import dd.kms.marple.api.gui.Disposable;
+import dd.kms.zenodot.api.common.Nullable;
 
-import javax.annotation.Nullable;
 import java.awt.*;
 
 /**

@@ -1,6 +1,6 @@
 package dd.kms.marple.api.aiagent.backend;
 
-import javax.annotation.Nullable;
+import dd.kms.zenodot.api.common.Nullable;
 
 public final class PermissionDecision
 {

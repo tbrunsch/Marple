@@ -10,10 +10,10 @@ import dd.kms.marple.impl.common.ReflectionUtils;
 import dd.kms.marple.impl.gui.evaluator.EvaluationFrame;
 import dd.kms.marple.impl.gui.inspector.InspectionFrame;
 import dd.kms.marple.impl.gui.snapshot.Snapshots;
+import dd.kms.zenodot.api.common.Nullable;
 
-import javax.annotation.Nullable;
-import javax.swing.FocusManager;
 import javax.swing.*;
+import javax.swing.FocusManager;
 import java.awt.*;
 import java.util.ArrayList;
 import java.util.List;
@@ -28,9 +28,12 @@ public class ActionProviderBuilder
 	private final Object					object;
 	private final InspectionContext			context;
 
-	private @Nullable ComponentHierarchy	componentHierarchy;
-	private @Nullable String				suggestedVariableName;
-	private @Nullable EvaluationData		evaluationData;
+	@Nullable
+	private  ComponentHierarchy	componentHierarchy;
+	@Nullable
+	private  String				suggestedVariableName;
+	@Nullable
+	private  EvaluationData		evaluationData;
 
 	private final List<InspectionAction>	additionalActions		= new ArrayList<>();
 

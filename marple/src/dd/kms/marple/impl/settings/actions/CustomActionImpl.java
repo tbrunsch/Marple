@@ -2,8 +2,7 @@ package dd.kms.marple.impl.settings.actions;
 
 import dd.kms.marple.api.settings.actions.CustomAction;
 import dd.kms.marple.api.settings.keys.KeyRepresentation;
-
-import javax.annotation.Nullable;
+import dd.kms.zenodot.api.common.Nullable;
 
 public class CustomActionImpl implements CustomAction
 {

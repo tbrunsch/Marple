@@ -4,8 +4,8 @@ import dd.kms.marple.api.InspectionContext;
 import dd.kms.marple.api.gui.Disposable;
 import dd.kms.marple.impl.gui.evaluator.completion.CodeCompletionDecorator;
 import dd.kms.marple.impl.gui.inspector.views.fieldview.FieldTree;
+import dd.kms.zenodot.api.common.Nullable;
 
-import javax.annotation.Nullable;
 import javax.swing.*;
 import java.awt.*;
 
