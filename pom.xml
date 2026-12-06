@@ -7,11 +7,12 @@
 	<groupId>dd.kms.marple</groupId>
 	<artifactId>marple-parent</artifactId>
 	<packaging>pom</packaging>
-	<version>0.5-SNAPSHOT</version>
+	<version>0.6-SNAPSHOT</version>
 	<modules>
 		<module>marple</module>
 		<module>marple-tests</module>
 		<module>directory-completions-ui</module>
+		<module>ai-agent-ui</module>
 	</modules>
 	<dependencies>
 		<dependency>

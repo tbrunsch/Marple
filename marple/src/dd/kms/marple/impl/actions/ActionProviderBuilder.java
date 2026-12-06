@@ -87,16 +87,19 @@ public class ActionProviderBuilder
 			actionsBuilder.add(new HighlightComponentAction((Component) object));
 		}
 		if (object instanceof JComponent) {
-			actionsBuilder.add(context.createSnapshotAction((JComponent) object, Snapshots::takeSnapshot));
+			actionsBuilder.add(context.createSnapshotAction((JComponent) object, component -> Snapshots.takeSnapshot(component, Snapshots.DEFAULT_MAX_PIXELS)));
+		}
+		if (object instanceof Window) {
+			actionsBuilder.add(context.createSnapshotAction((Window) object, window -> Snapshots.takeSnapshot(window, Snapshots.DEFAULT_MAX_PIXELS)));
 		}
 		if (object instanceof Image) {
-			actionsBuilder.add(context.createSnapshotAction((Image) object, Snapshots::takeSnapshot));
+			actionsBuilder.add(context.createSnapshotAction((Image) object, image -> Snapshots.takeSnapshot(image, Snapshots.DEFAULT_MAX_PIXELS)));
 		}
 		if (object instanceof Icon) {
-			actionsBuilder.add(context.createSnapshotAction((Icon) object, Snapshots::takeSnapshot));
+			actionsBuilder.add(context.createSnapshotAction((Icon) object, icon -> Snapshots.takeSnapshot(icon, Snapshots.DEFAULT_MAX_PIXELS)));
 		}
 		if (object instanceof Paint) {
-			actionsBuilder.add(context.createSnapshotAction((Paint) object, paint -> Snapshots.takeSnapshot(paint, 200, 200)));
+			actionsBuilder.add(context.createSnapshotAction((Paint) object, paint -> Snapshots.takeSnapshot(paint, 200, 200, Snapshots.DEFAULT_MAX_PIXELS)));
 		}
 		actionsBuilder.add(context.createAddVariableAction(suggestedVariableName, this.object));
 		actionsBuilder.add(context.createEvaluateExpressionAction("this", "this".length(), this.object));

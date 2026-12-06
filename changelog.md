@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.6.0
+
+  - new "AI Agent" tab in the inspection window
+
 ## v0.5.1
 
 Bug fixes:

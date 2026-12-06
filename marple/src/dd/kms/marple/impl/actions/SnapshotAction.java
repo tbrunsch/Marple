@@ -29,7 +29,7 @@ public class SnapshotAction<T> implements ImmediateInspectionAction
 
 	@Override
 	public String getDescription() {
-		return "Take a snapshot of the component, image, icon, or color";
+		return "Take a snapshot of the component, window, image, icon, or color";
 	}
 
 	@Override

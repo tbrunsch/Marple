@@ -15,9 +15,12 @@ import dd.kms.marple.impl.gui.inspector.views.mapview.MapView;
 
 import javax.swing.*;
 import java.awt.*;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static dd.kms.marple.impl.gui.common.GuiCommons.DEFAULT_INSETS;
 
@@ -68,6 +71,8 @@ public class InspectionFrame extends JFrame implements ObjectView
 
 	private void configure() {
 		setTitle(getViewName());
+		// dispose (and not only hide) the frame such that the views are disposed as well
+		setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 
 		getContentPane().add(mainPanel);
 
@@ -158,6 +163,7 @@ public class InspectionFrame extends JFrame implements ObjectView
 
 		InspectionViewSettings oldViewSettings = this.viewGenerator != null ? getViewSettings() : null;
 
+		disposeReplacedViews(this.views, views);
 		this.views = views;
 		currentObjectPanel.setCurrentObject(object);
 		this.viewGenerator = viewGenerator;
@@ -180,7 +186,62 @@ public class InspectionFrame extends JFrame implements ObjectView
 		GuiCommons.reevaluateButtonAction(prevButton);
 		GuiCommons.reevaluateButtonAction(nextButton);
 
+		if (!isVisible()) {
+			enlargeToFitViews();
+		}
+
 		setVisible(true);
+	}
+
+	/**
+	 * Enlarges the frame (up to the usable screen size) if the views do not fit, such that no scroll bars are shown
+	 * initially. The frame is not shrunk.<br>
+	 * <br>
+	 * The height is adjusted first: A vertical scroll bar reduces the width of the viewport, so the missing width
+	 * can only be determined correctly when the views fit vertically.
+	 */
+	private void enlargeToFitViews() {
+		Rectangle usableScreenBounds = getUsableScreenBounds();
+		validate();
+		int missingHeight = viewPane.getPreferredSize().height - viewScrollPane.getViewport().getHeight();
+		if (missingHeight > 0) {
+			setSize(getWidth(), Math.min(getHeight() + missingHeight, usableScreenBounds.height));
+			validate();
+		}
+		int missingWidth = viewPane.getPreferredSize().width - viewScrollPane.getViewport().getWidth();
+		if (missingWidth > 0) {
+			setSize(Math.min(getWidth() + missingWidth, usableScreenBounds.width), getHeight());
+			validate();
+		}
+	}
+
+	/**
+	 * Returns the bounds of the screen without areas reserved by the operating system (e.g., the task bar)
+	 */
+	private Rectangle getUsableScreenBounds() {
+		GraphicsConfiguration graphicsConfiguration = getGraphicsConfiguration();
+		if (graphicsConfiguration == null) {
+			return new Rectangle(Toolkit.getDefaultToolkit().getScreenSize());
+		}
+		Rectangle bounds = graphicsConfiguration.getBounds();
+		Insets screenInsets = Toolkit.getDefaultToolkit().getScreenInsets(graphicsConfiguration);
+		return new Rectangle(bounds.x + screenInsets.left, bounds.y + screenInsets.top,
+			bounds.width - screenInsets.left - screenInsets.right, bounds.height - screenInsets.top - screenInsets.bottom);
+	}
+
+	/**
+	 * Views that are replaced are not needed anymore. Their settings have already been captured
+	 * and stored in the history. If the user navigates back to them, then new views will be
+	 * created and the stored settings will be applied.
+	 */
+	private static void disposeReplacedViews(List<ObjectView> oldViews, List<ObjectView> newViews) {
+		Set<ObjectView> newViewSet = Collections.newSetFromMap(new IdentityHashMap<>());
+		newViewSet.addAll(newViews);
+		for (ObjectView oldView : oldViews) {
+			if (!newViewSet.contains(oldView)) {
+				oldView.dispose();
+			}
+		}
 	}
 
 	private String getStringRepresentation(InspectionViewSettings viewSettings) {

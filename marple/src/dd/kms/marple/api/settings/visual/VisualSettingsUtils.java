@@ -55,7 +55,7 @@ public class VisualSettingsUtils
 			+ " ("
 			+ (	text == null	? "<null>" :
 				text.isEmpty()	? "<empty>"
-								: '"' + text + "'")
+								: '"' + text + '"')
 			+ ")";
 	}
 
