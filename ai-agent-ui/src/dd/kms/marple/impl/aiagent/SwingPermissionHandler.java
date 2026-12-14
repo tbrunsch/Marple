@@ -72,7 +72,7 @@ class SwingPermissionHandler implements PermissionHandler
 
 	private static class ApprovalDialog extends JDialog
 	{
-		private final JCheckBox		autoApproveCheckBox	= new JCheckBox("Auto approve further requests (until the application is restarted)");
+		private final JCheckBox		autoApproveCheckBox	= new JCheckBox("Auto approve further requests (can be turned off in the toolbar)");
 		private final JTextField	reasonTextField		= new JTextField();
 		private boolean				approved			= false;
 
