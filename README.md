@@ -656,7 +656,7 @@ The agent only changes something if you ask it to. If you only ask a question, e
 
 If "Suggestions" is selected, then the agent suggests follow-up messages below its answer. Clicking on a suggestion sends it.
 
-Before the agent changes a file, it asks you for approval. The same holds for other tools that have been configured to require approval. If you select "Auto approve", then such requests are approved without asking until the application is restarted. Note that the approvals do not restrict what the agent can do in the running application (see [Security](#security)).
+Before the agent changes a file, it asks you for approval. The same holds for other tools that have been configured to require approval. If you select "Auto approve", then such requests are approved without asking until you deselect it again. The option is not persisted, i.e., it is deselected whenever the application is started. Note that the approvals do not restrict what the agent can do in the running application (see [Security](#security)).
 
 The agent evaluates expressions with its own evaluator, which starts with copies of your [variables](#variables). Afterwards, the agent and you do not influence each other. The button "Show Agent Variables" lists the variables the agent has created in the current conversation. There you can keep variables, which adds them to your variables, or delete them.
 
