@@ -8,6 +8,7 @@ Marple is a Swing-based Java library for analyzing Swing applications. Notable f
   - Expression evaluation in the context of selected components
   - Instance-based search
   - Support for data exchange with debuggers
+  - Chatting with an AI agent about the inspected object and the running application
 
 <!-- START doctoc generated TOC please keep comment here to allow auto update -->
 <!-- DON'T EDIT THIS SECTION, INSTEAD RE-RUN doctoc TO UPDATE -->
@@ -23,6 +24,7 @@ Marple is a Swing-based Java library for analyzing Swing applications. Notable f
   - [Instance-based Search](#instance-based-search)
   - [Data Exchange With Debuggers](#data-exchange-with-debuggers)
   - [Navigation](#navigation)
+  - [AI Agent](#ai-agent)
 - [Default Shortcuts](#default-shortcuts)
 - [Setup and Configuration](#setup-and-configuration)
   - [Component Hierarchy Model](#component-hierarchy-model)
@@ -34,6 +36,8 @@ Marple is a Swing-based Java library for analyzing Swing applications. Notable f
   - [Security Settings](#security-settings)
   - [Key Settings](#key-settings)
   - [Parser Settings](#parser-settings)
+  - [AI Agent Settings](#ai-agent-settings)
+    - [Security](#security)
 - [Navigable Elements](#navigable-elements)
 - [Actions](#actions)
   - [Inspect Action](#inspect-action)
@@ -63,6 +67,7 @@ Marple is a Swing-based Java library for analyzing Swing applications. Notable f
   - [Maps Tab](#maps-tab)
     - [Filter](#filter-1)
     - [Map](#map-1)
+  - [AI Agent Tab](#ai-agent-tab)
 - [Evaluation Dialog](#evaluation-dialog)
   - [Evaluation Settings](#evaluation-settings-1)
     - [Evaluation Modes](#evaluation-modes)
@@ -133,6 +138,12 @@ The in-application debugging capabilities are a nice feature, but they are negli
 The GUI elements of your application are the entry points for the analysis with Marple. From there you can navigate along fields in the inspection dialog, analyze the result of expressions in the evaluation dialog, or search for instances in the search dialog. Many Marple elements provide a context menu that offers several options to continue the investigation. These elements are called ["navigable elements"](#navigable-elements).
 
 Additionally, the inspection and the evaluation dialog maintain a history of inspected or evaluated objects, respectively. This allows you to continue your investigation at an object you have analyzed earlier or to look something up in the history and then continue your current investigation.    
+
+## AI Agent
+
+The optional module "AI Agent UI" adds an ["AI Agent" tab](#ai-agent-tab) to the inspection dialog. There you can ask an AI agent questions about the inspected object and the running application, e.g., "Which field holds this button, and what happens when it is clicked?", or let it change something. The agent examines the running application with the same means Marple offers you: It inspects fields, evaluates expressions, and takes snapshots. If the source code of the application is available, then it links the runtime objects to the code and can also change the code on request. The module allows registering arbitrary AI agents at compile time by implementing the interface `AiAgent`, for which it already provides an implementation for Claude Code.
+
+See [AI Agent Settings](#ai-agent-settings) for how to set it up.
 
 # Default Shortcuts
 
@@ -318,6 +329,38 @@ The builder allows you, among others,
 
 See the [parser settings](https://github.com/tbrunsch/Zenodot#parser-settings) documentation of Zenodot for more details on these features.
 
+## AI Agent Settings
+
+The ["AI Agent" tab](#ai-agent-tab) is contained in the separate module `ai-agent-ui` (artifact `dd.kms.marple:ai-agent-ui`). The agent Marple has been configured for must be installed and logged in on the machine the application runs on. Marple has been tested with Claude Code 2.1.x.
+
+The tab is registered at the `VisualSettingsBuilder` via `AiAgentViewUI`:
+
+```
+VisualSettingsBuilder visualSettingsBuilder = ObjectInspectionFramework.createVisualSettingsBuilder();
+AiAgentViewUI.create(() -> ClaudeCodeAgentFactoryBuilder.create(sourceRootDirectory).build())
+	.systemPromptAddition("The inspected application is ...")
+	.variableDescription("mainFrame", "The main window of the application")
+	.register(visualSettingsBuilder);
+```
+
+  * `AiAgentViewUI.create()` expects a supplier for the factory that creates the agents. It is called when the tab is created for the first time. If it throws an exception (e.g., because the source code cannot be found), then the tab displays the exception's message instead of the chat, and the supplier is called again the next time the tab is created.
+  * `systemPromptAddition()` lets you describe your application to the agent, e.g., its purpose, its main classes, or how certain questions should be answered.
+  * `variableDescription()` describes one of your predefined [variables](#variables) to the agent, e.g., what the referenced object is and what it can be used for.
+
+The `ClaudeCodeAgentFactoryBuilder` configures how Claude Code is started:
+
+  * `ClaudeCodeAgentFactoryBuilder.create()` expects the directory the agent works in. This should be the root directory of the source code of your application. If you specify `null`, then the agent works in an empty temporary directory and is told that the source code is not available.
+  * `executable()` specifies the Claude Code executable if it is not `claude` on the `PATH`.
+  * `addTool()` makes additional built-in tools of Claude Code available, e.g., `WebSearch`, with or without approval. By default, the agent can use `Read`, `Grep`, and `Glob` without approval and `Edit` and `Write` with approval.
+  * `useConfiguredMcpServers()` lets the agent use all MCP servers configured in Claude Code in addition to Marple's own MCP server. `addMcpServer()` makes a single MCP server available, e.g., one provided by your application itself. By default, every call of a tool of these servers requires approval. `allowMcpServer()` allows all tools of a server without approval.
+  * `additionalArguments()` passes further command line arguments to Claude Code, e.g., `--model <model>`.
+
+### Security
+
+The agent has the same rights as the user who runs the application: It evaluates arbitrary Java expressions in the application without asking, e.g., `Runtime.getRuntime().exec(...)`. Hence, it can run programs, change files, and access the network even if file changes and other tool calls require approval. These approvals keep an agent that behaves correctly from making unwanted changes, but they are no security boundary: An agent that has been manipulated by instructions hidden in the content it reads (prompt injection) can bypass them. Such content can come from web pages (if you make tools like `WebSearch` or `WebFetch` available), from other MCP servers, and from the application itself (e.g., texts from files the application has loaded). Make tools and MCP servers that provide content from untrusted sources available only if you really need them.
+
+Furthermore, everything the agent inspects (object states, file contents, etc.) is sent to the provider of the agent's model. Only use the "AI Agent" tab with applications and data for which this is acceptable.
+
 # Navigable Elements
 
 Marple uses GUI components of your application as entry points for you analysis. However, you are not bound to these components. Most of the dialogs contain navigable elements. These elements provide a context menu if you right-click onto them. The "inspect" action is the default action which will be executed when you left-click onto a navigable element. In this section we show examples of navigable elements:
@@ -405,15 +448,16 @@ The inspection dialog is a tool to analyze objects. There are two ways to open t
 
   1. You can left-click onto any navigable element. The inspection dialog becomes visible with the object represented by that element as context.
 
-The inspection dialog can consist of up to five predefined tabs:
+The inspection dialog can consist of up to six predefined tabs:
 
   * the ["Component Hierarchy" tab](#component-hierarchy-tab),
   * the ["Fields" tab](#fields-tab),
   * the ["Methods" tab](#methods-tab),
-  * the ["Iterables" tab](#iterables-tab), and
-  * the ["Maps" tab](#maps-tab).
+  * the ["Iterables" tab](#iterables-tab),
+  * the ["Maps" tab](#maps-tab), and
+  * the ["AI Agent" tab](#ai-agent-tab).
 
-The "Fields" and the "Methods" tab are always available. The "Component Hierarchy" tab is only available if the selected object is a Swing component or a supported subcomponent (see [Component Hierarchy Model](#component-hierarchy-model)). The "Iterables" tab is only available if the selected object is an `Iterable` or an array. The "Maps" tab is only visible if the selected object is a `Map`.
+The "Fields" and the "Methods" tab are always available. The "Component Hierarchy" tab is only available if the selected object is a Swing component or a supported subcomponent (see [Component Hierarchy Model](#component-hierarchy-model)). The "Iterables" tab is only available if the selected object is an `Iterable` or an array. The "Maps" tab is only visible if the selected object is a `Map`. The "AI Agent" tab is available for all objects if it has been registered (see [AI Agent Settings](#ai-agent-settings)).
 
 You can explore related instances by clicking on
 
@@ -592,6 +636,33 @@ You can specify arbitrary (unary) functions that are applicable to the keys and 
 ![Map](images/inspection_dialog/maps_tab/map.png)
 
 In the example above, a new map will be created with the squares of the original keys as new keys and the lengths of the original values as new values. Note that always both, keys and values, are mapped. If you only want to map keys (values), then you can specify the mapping expression `x -> x` for the values (keys).
+
+## AI Agent Tab
+
+The "AI Agent" tab lets you chat with an AI agent about the selected object, which the agent refers to as "this". It is only available if it has been registered (see [AI Agent Settings](#ai-agent-settings)).
+
+![AI Agent Tab](images/inspection_dialog/ai_agent_tab.png)
+
+You enter your message in the text area at the bottom. `Enter` sends it, `Shift + Enter` inserts a line break. Below the text area you see the directory the agent works in. Files with relative paths are located there.
+
+The transcript shows your messages and the agent's answers. Additionally, it summarizes which tools the agent has called. Clicking on such a summary or on the button "Show Tool Calls" shows the calls with their complete parameters.
+
+The scope tells the agent what to work on with your next message:
+
+  * **Running application:** The agent analyzes or changes the running application. It does not change files. If you want a change to be permanent, then it describes the required change of the source code.
+  * **Files:** You want the result in files, e.g., source code, resources, or documentation. The agent may still use the running application, e.g., to try out a change first.
+
+The agent only changes something if you ask it to. If you only ask a question, e.g., "How can I hide this button?", then it explains how and offers to do it.
+
+If "Suggestions" is selected, then the agent suggests follow-up messages below its answer. Clicking on a suggestion sends it.
+
+Before the agent changes a file, it asks you for approval. The same holds for other tools that have been configured to require approval. If you select "Auto approve", then such requests are approved without asking until you deselect it again. The option is not persisted, i.e., it is deselected whenever the application is started. Note that the approvals do not restrict what the agent can do in the running application (see [Security](#security)).
+
+The agent evaluates expressions with its own evaluator, which starts with copies of your [variables](#variables). Afterwards, the agent and you do not influence each other. The button "Show Agent Variables" lists the variables the agent has created in the current conversation. There you can keep variables, which adds them to your variables, or delete them.
+
+The buttons "Stop" and "Clear Session" cancel the running request or discard the conversation and the variables the agent has created, respectively.
+
+A conversation belongs to the selected object. When you inspect another object, then a new conversation starts. When you return to the object via the "Back" and "Forward" buttons, then the previous conversation is restored.
 
 # Evaluation Dialog
 

@@ -4,6 +4,7 @@ import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 import dd.kms.marple.api.aiagent.backend.AiAgentFactory;
+import dd.kms.marple.api.aiagent.backend.McpEndpoint;
 import dd.kms.marple.api.aiagent.claude.ClaudeCodeAgentFactoryBuilder;
 import dd.kms.zenodot.api.common.Nullable;
 
@@ -12,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 public class ClaudeCodeAgentFactoryBuilderImpl implements ClaudeCodeAgentFactoryBuilder
@@ -43,6 +45,10 @@ public class ClaudeCodeAgentFactoryBuilderImpl implements ClaudeCodeAgentFactory
 	private List<String>				additionalArguments		= ImmutableList.of();
 	private boolean						useConfiguredMcpServers	= false;
 	private final Set<String>			allowedMcpServers		= new LinkedHashSet<>();
+	/**
+	 * MCP servers that are passed to Claude Code in addition to Marple's MCP server, independent of its configuration
+	 */
+	private final Map<String, Supplier<McpEndpoint>>	additionalMcpServers	= new LinkedHashMap<>();
 
 	public ClaudeCodeAgentFactoryBuilderImpl(@Nullable Path workingDirectory) {
 		this.workingDirectory = workingDirectory;
@@ -79,12 +85,27 @@ public class ClaudeCodeAgentFactoryBuilderImpl implements ClaudeCodeAgentFactory
 	}
 
 	@Override
+	public ClaudeCodeAgentFactoryBuilder addMcpServer(String serverName, Supplier<McpEndpoint> endpointSupplier) {
+		checkMcpServerName(serverName);
+		Objects.requireNonNull(endpointSupplier);
+		if (additionalMcpServers.containsKey(serverName)) {
+			throw new IllegalArgumentException("The MCP server '" + serverName + "' has already been added");
+		}
+		additionalMcpServers.put(serverName, endpointSupplier);
+		return this;
+	}
+
+	@Override
 	public ClaudeCodeAgentFactoryBuilder allowMcpServer(String serverName) {
+		checkMcpServerName(serverName);
+		allowedMcpServers.add(serverName);
+		return this;
+	}
+
+	private static void checkMcpServerName(String serverName) {
 		if (!MCP_SERVER_NAME_PATTERN.matcher(serverName).matches()) {
 			throw new IllegalArgumentException("Invalid name of an MCP server: '" + serverName + "'");
 		}
-		allowedMcpServers.add(serverName);
-		return this;
 	}
 
 	@Override
@@ -101,11 +122,11 @@ public class ClaudeCodeAgentFactoryBuilderImpl implements ClaudeCodeAgentFactory
 			throw new IOException("The working directory '" + directory + "' does not exist or is not a directory");
 		}
 		Map<String, Boolean> effectiveTools = new LinkedHashMap<>(tools);
-		if (useConfiguredMcpServers) {
+		if (useConfiguredMcpServers || !additionalMcpServers.isEmpty()) {
 			// reading resources does not change anything => no approval (unless the tools have been registered explicitly)
 			MCP_RESOURCE_TOOLS.forEach(tool -> effectiveTools.putIfAbsent(tool, false));
 		}
-		return new ClaudeCodeAgentFactoryImpl(executable, directory, sourceCodeAvailable, ImmutableMap.copyOf(effectiveTools), additionalArguments, useConfiguredMcpServers, ImmutableSet.copyOf(allowedMcpServers));
+		return new ClaudeCodeAgentFactoryImpl(executable, directory, sourceCodeAvailable, ImmutableMap.copyOf(effectiveTools), additionalArguments, useConfiguredMcpServers, ImmutableMap.copyOf(additionalMcpServers), ImmutableSet.copyOf(allowedMcpServers));
 	}
 
 	private static Path createEmptyDirectory() throws IOException {

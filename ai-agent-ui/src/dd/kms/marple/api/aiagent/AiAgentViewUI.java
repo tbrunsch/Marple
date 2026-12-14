@@ -21,7 +21,23 @@ import dd.kms.marple.api.settings.visual.VisualSettingsBuilder;
  *     .register(visualSettingsBuilder);
  * </pre>
  * Alternatively, {@code ClaudeCodeAgentFactoryBuilder.create(null).build()} provides an agent without access to
- * the source code (see {@link dd.kms.marple.api.aiagent.claude.ClaudeCodeAgentFactoryBuilder#create(java.nio.file.Path)}).
+ * the source code (see {@link dd.kms.marple.api.aiagent.claude.ClaudeCodeAgentFactoryBuilder#create(java.nio.file.Path)}).<br>
+ * <br>
+ * <b>Security:</b> The agent has the same rights as the user who runs the inspected application. Its tools evaluate
+ * arbitrary Java expressions in the inspected JVM without asking the user, e.g.,
+ * {@code Runtime.getRuntime().exec(...)}, {@code Files.write(...)}, or {@code new URL(...).openStream()}. Hence, it can
+ * run programs, change files, and access the network even if the user has to approve file changes and other tool
+ * calls (see {@link dd.kms.marple.api.aiagent.claude.ClaudeCodeAgentFactoryBuilder}). These approvals keep a
+ * well-behaving agent from making unwanted changes, but they are no security boundary: An agent that has been
+ * manipulated by instructions hidden in the content it reads (prompt injection) can bypass them. Such content can
+ * come from
+ * <ul>
+ *     <li>web pages (if tools like {@code WebSearch} or {@code WebFetch} are available),</li>
+ *     <li>other MCP servers (e.g., wiki pages written by other people), and</li>
+ *     <li>the inspected application itself (e.g., texts from files the application has loaded).</li>
+ * </ul>
+ * Furthermore, everything the agent inspects (object states, file contents, ...) is sent to the provider of the
+ * agent's model. Only use the view with applications and data for which this is acceptable.
  */
 public interface AiAgentViewUI
 {
