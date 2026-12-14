@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.6.1
+
+  - AI agent: new method `ClaudeCodeAgentFactoryBuilder.addMcpServer()` that makes a single MCP server (e.g., one of the inspected application) available to the agent without loading all MCP servers configured in Claude Code
+  - AI agent: The agent does not change anything anymore when the user only asks a question (e.g., "How can I ...?").
+  - AI agent: documentation of the security implications and of the "AI Agent" tab in the README (including updated screenshots of the inspection dialog)
+  - The sources jars are now deployed together with the other artifacts.
+
 ## v0.6.0
 
   - switched to Zenodot 0.5 (consolidation of supported unary and binary operators for all types, new binary operators with assignment (+=, -= etc.)

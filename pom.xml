@@ -38,4 +38,37 @@
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 	</properties>
 
+	<build>
+		<plugins>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-source-plugin</artifactId>
+				<version>3.3.1</version>
+				<executions>
+					<execution>
+						<id>attach-sources</id>
+						<goals>
+							<goal>jar-no-fork</goal>
+						</goals>
+					</execution>
+				</executions>
+			</plugin>
+		</plugins>
+	</build>
+
+	<repositories>
+		<repository>
+			<id>KTZ Release</id>
+			<name>KTZ Release</name>
+			<url>https://gitpremium.kistler.com/api/v4/projects/174/packages/maven</url>
+		</repository>
+	</repositories>
+
+	<distributionManagement>
+		<repository>
+			<id>KTZ Release</id>
+			<name>KTZ Release</name>
+			<url>https://gitpremium.kistler.com/api/v4/projects/174/packages/maven</url>
+		</repository>
+	</distributionManagement>
 </project>

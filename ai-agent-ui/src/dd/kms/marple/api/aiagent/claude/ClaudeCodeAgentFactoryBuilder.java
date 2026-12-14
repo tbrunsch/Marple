@@ -1,11 +1,13 @@
 package dd.kms.marple.api.aiagent.claude;
 
 import dd.kms.marple.api.aiagent.backend.AiAgentFactory;
+import dd.kms.marple.api.aiagent.backend.McpEndpoint;
 import dd.kms.zenodot.api.common.Nullable;
 
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * Helper for setting up agents based on the Claude Code CLI. Each agent runs one Claude Code process
@@ -19,7 +21,11 @@ import java.util.List;
  * The agents use the headless mode of Claude Code ({@code claude -p} with stream-json input and output).
  * They have been tested with Claude Code 2.1.x. The version is not checked, so if another version does
  * not support the command line options or messages used, starting a request fails with an error message
- * that contains Claude Code's error output.
+ * that contains Claude Code's error output.<br>
+ * <br>
+ * Note: The approvals configured here do not restrict what the agent can do via Marple's tools (see the security
+ * note in {@link dd.kms.marple.api.aiagent.AiAgentViewUI}). Every tool or MCP server that provides content from
+ * untrusted sources increases the risk of prompt injection.
  */
 public interface ClaudeCodeAgentFactoryBuilder
 {
@@ -106,13 +112,46 @@ public interface ClaudeCodeAgentFactoryBuilder
 	ClaudeCodeAgentFactoryBuilder useConfiguredMcpServers(boolean useConfiguredMcpServers);
 
 	/**
+	 * Makes an additional MCP server (Streamable HTTP transport) available to the agents, independent of Claude Code's
+	 * configuration. In contrast to {@link #useConfiguredMcpServers(boolean)}, this makes exactly this server available
+	 * and not all servers the user has configured. A typical use case is an MCP server of the inspected application
+	 * itself: The application knows the URL and the token of its own server, so the agent cannot accidentally connect to
+	 * the server of another instance of the application.<br>
+	 * <br>
+	 * The supplier is called whenever a Claude Code process is started, i.e., at the first request of a conversation
+	 * and after the process has terminated (e.g., because a request has been canceled). If it returns {@code null}
+	 * (e.g., because the server is not running), then the server is not available for that process. A running process
+	 * keeps the endpoint it has been started with: If the server is started later or restarted with another URL or
+	 * token, then the agent only notices this in its next process.<br>
+	 * <br>
+	 * Permissions: Like for configured MCP servers, every call of a tool of this server requires the user's approval
+	 * unless the server is allowed via {@link #allowMcpServer(String)}. The built-in tools for reading resources
+	 * ({@code ListMcpResourcesTool} and {@code ReadMcpResourceTool}) are made available automatically.<br>
+	 * <br>
+	 * The system prompt only describes Marple's MCP server. If the agent should use this server for certain questions,
+	 * describe it in the system prompt addition (see {@link dd.kms.marple.api.aiagent.AiAgentViewUI#systemPromptAddition(String)}).
+	 *
+	 * @param serverName		the name under which the server is registered at the agent. Its tools are called
+	 *                          {@code mcp__<server name>__<tool name>}. It must differ from the name of Marple's own
+	 *                          MCP server ({@code "marple"}). Otherwise, every request fails.
+	 * @param endpointSupplier	provides the URL and the bearer token of the server, or {@code null} if the server is
+	 *                          currently not available. It is called in the thread that sends the request to the agent,
+	 *                          not in the event dispatch thread. If it throws an exception, then the request fails
+	 *                          with that exception.
+	 * @throws IllegalArgumentException if the name is empty, contains characters that are not allowed in server names,
+	 *                                  or if a server with that name has already been added
+	 */
+	ClaudeCodeAgentFactoryBuilder addMcpServer(String serverName, Supplier<McpEndpoint> endpointSupplier);
+
+	/**
 	 * Allows the agents to call all tools of the specified MCP server without asking the user. By default, every call
 	 * of a tool of an MCP server other than Marple's own server requires approval.<br>
 	 * <br>
-	 * This only has an effect if the server is available, i.e., if it is configured in Claude Code's configuration and
+	 * This only has an effect if the server is available, i.e., if it has been added via
+	 * {@link #addMcpServer(String, Supplier)}, if it is configured in Claude Code's configuration and
 	 * {@link #useConfiguredMcpServers(boolean)} is enabled, or if it is specified via {@code --mcp-config} in the
 	 * {@link #additionalArguments(List) additional arguments}. Allowing a server that is not available has no effect.
-	 * In the latter case, the built-in tools for reading resources ({@code ListMcpResourcesTool} and
+	 * In the last case, the built-in tools for reading resources ({@code ListMcpResourcesTool} and
 	 * {@code ReadMcpResourceTool}) are not made available automatically: Register them via {@link #addTool(String, boolean)}
 	 * if needed.<br>
 	 * <br>
