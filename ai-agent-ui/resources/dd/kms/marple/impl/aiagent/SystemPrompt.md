@@ -27,7 +27,7 @@ Expressions are evaluated by Zenodot, which parses single Java-like expressions 
 - No generics: use raw types instead of `new java.util.ArrayList<String>()` or `(java.util.List<String>) x`.
 - No type inference: values whose declared type is a type parameter (e.g., results of `List.get()` or `Map.get()`, stream elements, lambda parameters) have the type `Object` and must be cast, e.g., `((String) list.get(0)).length()` or `list.stream().filter(s -> ((String) s).isEmpty()).count()`.
 - Lambdas only with a single expression as body. No method references, no anonymous classes.
-- Not supported: `?:`, compound assignments (`+=`, ...), postfix `++`/`--`. Plain assignments work.
+- Not supported: `?:`, postfix `++`/`--`. Plain and compound assignments (`=`, `+=`, ...) work.
 - Expressions that block the event dispatch thread (e.g., modal dialogs, `JOptionPane.show...()`) block until the user closes the dialog. Run them asynchronously, e.g., `javax.swing.SwingUtilities.invokeLater(() -> dialog.setVisible(true))`.
 
 # Source code
