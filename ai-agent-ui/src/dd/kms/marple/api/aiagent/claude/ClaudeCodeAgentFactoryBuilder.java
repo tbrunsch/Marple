@@ -21,7 +21,11 @@ import java.util.function.Supplier;
  * The agents use the headless mode of Claude Code ({@code claude -p} with stream-json input and output).
  * They have been tested with Claude Code 2.1.x. The version is not checked, so if another version does
  * not support the command line options or messages used, starting a request fails with an error message
- * that contains Claude Code's error output.
+ * that contains Claude Code's error output.<br>
+ * <br>
+ * Note: The approvals configured here do not restrict what the agent can do via Marple's tools (see the security
+ * note in {@link dd.kms.marple.api.aiagent.AiAgentViewUI}). Every tool or MCP server that provides content from
+ * untrusted sources increases the risk of prompt injection.
  */
 public interface ClaudeCodeAgentFactoryBuilder
 {
