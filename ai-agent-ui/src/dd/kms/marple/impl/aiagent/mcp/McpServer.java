@@ -72,13 +72,17 @@ public class McpServer
 	/**
 	 * Starts an MCP server that is bound to the loopback interface on a free port. The server
 	 * must be stopped by calling {@link #stop()}.
+	 *
+	 * @throws IllegalArgumentException if two tools have the same name
 	 */
 	public static McpServer start(List<AiTool> tools) throws IOException {
 		return new McpServer(tools);
 	}
 
 	private McpServer(List<AiTool> tools) throws IOException {
-		this.tools.addAll(tools);
+		for (AiTool tool : tools) {
+			addTool(tool);
+		}
 		server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
 		executor = Executors.newCachedThreadPool(runnable -> {
 			Thread thread = new Thread(runnable, "Marple MCP server " + THREAD_COUNTER.incrementAndGet());
@@ -91,7 +95,14 @@ public class McpServer
 		endpoint = new McpEndpoint("http://127.0.0.1:" + server.getAddress().getPort() + PATH, bearerToken);
 	}
 
-	public void addTool(AiTool tool) {
+	/**
+	 * @throws IllegalArgumentException if the server already has a tool with the same name
+	 */
+	public synchronized void addTool(AiTool tool) {
+		String name = tool.getName();
+		if (tools.stream().anyMatch(t -> t.getName().equals(name))) {
+			throw new IllegalArgumentException("The MCP server already has a tool named '" + name + "'");
+		}
 		tools.add(tool);
 	}
 

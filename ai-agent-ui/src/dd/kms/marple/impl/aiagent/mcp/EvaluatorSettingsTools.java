@@ -22,6 +22,13 @@ import static dd.kms.marple.impl.aiagent.JsonUtils.getEnum;
  */
 public class EvaluatorSettingsTools
 {
+	private static final String			SET_MINIMUM_ACCESS	= "set_minimum_access";
+
+	/**
+	 * The names of the tools created by {@link #createTools()}. Tools registered by the user must not use them.
+	 */
+	public static final List<String>	TOOL_NAMES			= ImmutableList.of(SET_MINIMUM_ACCESS);
+
 	private final ExpressionEvaluator	evaluator;
 
 	public EvaluatorSettingsTools(ExpressionEvaluator evaluator) {
@@ -30,7 +37,7 @@ public class EvaluatorSettingsTools
 
 	public List<AiTool> createTools() {
 		return ImmutableList.of(
-			AiTool.builder("set_minimum_access",
+			AiTool.builder(SET_MINIMUM_ACCESS,
 					"Sets the minimum access modifier of fields and/or methods that can be accessed in expressions, e.g., PRIVATE to access all members. "
 					+ "Only use this for analyzing the application state, not for changing it.",
 					args -> setMinimumAccess(getEnum(args, "fields", AccessModifier.class), getEnum(args, "methods", AccessModifier.class)))
