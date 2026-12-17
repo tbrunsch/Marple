@@ -346,6 +346,7 @@ AiAgentViewUI.create(() -> ClaudeCodeAgentFactoryBuilder.create(sourceRootDirect
   * `AiAgentViewUI.create()` expects a supplier for the factory that creates the agents. It is called when the tab is created for the first time. If it throws an exception (e.g., because the source code cannot be found), then the tab displays the exception's message instead of the chat, and the supplier is called again the next time the tab is created.
   * `systemPromptAddition()` lets you describe your application to the agent, e.g., its purpose, its main classes, or how certain questions should be answered.
   * `variableDescription()` describes one of your predefined [variables](#variables) to the agent, e.g., what the referenced object is and what it can be used for.
+  * `tool()` registers a factory for an application specific tool (`AiTool`) the agent can call in addition to Marple's tools, e.g., a tool that analyzes the inspected object in an application specific way. The factory is called for every conversation with the inspected object ("this") and may return `null` if the tool does not apply to that object. Like Marple's tools, the tool can be called without approval. The agent may call it concurrently, so its implementation must be thread-safe or run in the event dispatch thread (`AiTool.Builder.runInEventDispatchThread()`). Tools that do not need the inspected object can also be provided by an MCP server of your application (see `addMcpServer()` below).
 
 The `ClaudeCodeAgentFactoryBuilder` configures how Claude Code is started:
 

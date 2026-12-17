@@ -39,7 +39,7 @@ public class AiSessionManualTest
 		InspectionSettings inspectionSettings = ObjectInspectionFramework.createInspectionSettingsBuilder().build();
 		InspectionContext context = new InspectionContextImpl(inspectionSettings);
 		AiAgentFactory agentFactory = ClaudeCodeAgentFactoryBuilder.create(repoRoot).build();
-		AiAgentViewSettings settings = new AiAgentViewSettings(() -> agentFactory, "", ImmutableMap.of());
+		AiAgentViewSettings settings = new AiAgentViewSettings(() -> agentFactory, "", ImmutableMap.of(), Collections.emptyList());
 
 		PermissionHandler permissionHandler = request -> {
 			System.out.println("PERMISSION REQUEST: tool=" + request.getToolName() + ", file=" + request.getFilePath());

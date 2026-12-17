@@ -1,6 +1,7 @@
 package dd.kms.marple.impl.aiagent;
 
 import com.google.common.collect.ImmutableMap;
+import dd.kms.marple.api.aiagent.backend.AiTool;
 import dd.kms.marple.api.aiagent.backend.AiAgentFactory;
 import dd.kms.marple.api.aiagent.backend.AiAgentFactorySupplier;
 import dd.kms.zenodot.api.common.Nullable;
@@ -9,13 +10,14 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
 
 /**
  * Settings shared by all AI views of one registration (see {@link AiAgentViewUIImpl#register}). The object
  * lives as long as the registered inspection settings. "Auto approve" is deliberately not persisted: It is
  * off whenever the application is started.<br>
  * <br>
- * All methods except {@link #getSystemPrompt()} and {@link #getVariableDescriptions()} must be called on the event dispatch thread.
+ * All methods except {@link #getSystemPrompt()}, {@link #getVariableDescriptions()} and {@link #getToolFactories()} must be called on the event dispatch thread.
  */
 class AiAgentViewSettings
 {
@@ -25,6 +27,10 @@ class AiAgentViewSettings
 	 * Maps names of the user's variables to their descriptions (see {@link dd.kms.marple.api.aiagent.AiAgentViewUI#variableDescription(String, String)})
 	 */
 	private final ImmutableMap<String, String>	variableDescriptions;
+	/**
+	 * The tool factories registered by the user (see {@link dd.kms.marple.api.aiagent.AiAgentViewUI#tool(Function)})
+	 */
+	private final List<Function<Object, AiTool>>	toolFactories;
 	/**
 	 * The factory provided by the supplier. It is {@code null} as long as the supplier has not
 	 * succeeded yet.
@@ -38,10 +44,11 @@ class AiAgentViewSettings
 	private boolean							suggestionsEnabled		= true;
 	private final List<Runnable>			autoApproveListeners	= new ArrayList<>();
 
-	AiAgentViewSettings(AiAgentFactorySupplier agentFactorySupplier, String systemPromptAddition, ImmutableMap<String, String> variableDescriptions) {
+	AiAgentViewSettings(AiAgentFactorySupplier agentFactorySupplier, String systemPromptAddition, ImmutableMap<String, String> variableDescriptions, List<Function<Object, AiTool>> toolFactories) {
 		this.agentFactorySupplier = agentFactorySupplier;
 		this.systemPrompt = createSystemPrompt(systemPromptAddition);
 		this.variableDescriptions = variableDescriptions;
+		this.toolFactories = toolFactories;
 	}
 
 	private static String createSystemPrompt(@Nullable String systemPromptAddition) {
@@ -78,6 +85,14 @@ class AiAgentViewSettings
 	 */
 	ImmutableMap<String, String> getVariableDescriptions() {
 		return variableDescriptions;
+	}
+
+	/**
+	 * The tool factories registered by the user. Like {@link #getSystemPrompt()}, this method may be called from any
+	 * thread because the list is immutable.
+	 */
+	List<Function<Object, AiTool>> getToolFactories() {
+		return toolFactories;
 	}
 
 	boolean isSuggestionsEnabled() {

@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.6.2
+
+- AI agent: new method `AiAgentViewUI.tool()` that registers a factory for an application specific tool the agent can call in addition to Marple's tools; the factory receives the inspected object
+
 ## v0.6.1
 
   - AI agent: new method `ClaudeCodeAgentFactoryBuilder.addMcpServer()` that makes a single MCP server (e.g., one of the inspected application) available to the agent without loading all MCP servers configured in Claude Code
