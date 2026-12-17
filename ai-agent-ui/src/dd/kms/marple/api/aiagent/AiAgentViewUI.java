@@ -1,7 +1,10 @@
 package dd.kms.marple.api.aiagent;
 
 import dd.kms.marple.api.aiagent.backend.AiAgentFactorySupplier;
+import dd.kms.marple.api.aiagent.backend.AiTool;
 import dd.kms.marple.api.settings.visual.VisualSettingsBuilder;
+
+import java.util.function.Function;
 
 /**
  * Registration helper for the "AI Agent" inspection view. The view lets the user chat with an AI agent
@@ -65,6 +68,28 @@ public interface AiAgentViewUI
 	 * in its own evaluator during a conversation.
 	 */
 	AiAgentViewUI variableDescription(String variableName, String description);
+
+	/**
+	 * Registers a factory for an application specific tool the agent can call in addition to Marple's tools, e.g., a
+	 * tool that analyzes the inspected object in an application specific way. Like Marple's tools, the tool is offered
+	 * by Marple's MCP server and can be called without approval. Its description tells the agent what it does and when
+	 * to use it.<br>
+	 * <br>
+	 * The factory is called in the event dispatch thread whenever Marple creates the agent of a conversation, i.e., with
+	 * the first message of a conversation and with the first message after returning to a conversation. Its argument is
+	 * the inspected object ("this"), which may be {@code null} and does not change during a conversation. If the tool
+	 * does not apply to that object, then the factory may return {@code null}. In that case, the tool is not offered
+	 * in this conversation.<br>
+	 * <br>
+	 * The agent may call the tool concurrently. Hence, its implementation must be thread-safe or run in the event
+	 * dispatch thread (see {@link AiTool.Builder#runInEventDispatchThread(boolean)}). The same holds for state the
+	 * factory shares between the tools it creates.<br>
+	 * <br>
+	 * The names of the tools are checked when the factory has been called: If a name is no valid MCP tool name
+	 * (letters, digits, {@code _} and {@code -}, at most 64 characters) or if it is already used by one of Marple's
+	 * tools or by another registered tool, then the view displays an error instead of sending the message.
+	 */
+	AiAgentViewUI tool(Function<Object, AiTool> toolFactory);
 
 	VisualSettingsBuilder register(VisualSettingsBuilder visualSettingsBuilder);
 }

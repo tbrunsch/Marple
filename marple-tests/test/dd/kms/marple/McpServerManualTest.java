@@ -1,8 +1,12 @@
 package dd.kms.marple;
 
+import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import dd.kms.marple.api.InspectionContext;
 import dd.kms.marple.api.ObjectInspectionFramework;
+import dd.kms.marple.api.aiagent.AiAgentViewUI;
+import dd.kms.marple.api.aiagent.backend.AiTool;
+import dd.kms.marple.api.aiagent.backend.AiToolResult;
 import dd.kms.marple.api.aiagent.backend.McpEndpoint;
 import dd.kms.marple.api.settings.InspectionSettings;
 import dd.kms.marple.impl.InspectionContextImpl;
@@ -20,10 +24,12 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.function.Function;
 
 /**
- * Starts the MCP server of the AI view with a label of the test frame as "this", sends some requests
- * to it and prints the responses. Afterwards, the server keeps running (until the test frame is closed),
+ * Starts the MCP server of the AI view with a label of the test frame as "this" and a tool created by an example
+ * of a tool factory registered by the user, sends some requests to it and prints the responses. Afterwards, the server keeps running (until the test frame is closed),
  * so it can be tested manually, e.g., with curl:
  * <pre>
  * curl -s -X POST -H "Authorization: Bearer &lt;token&gt;" -H "Content-Type: application/json" \
@@ -32,6 +38,16 @@ import java.nio.charset.StandardCharsets;
  */
 public class McpServerManualTest
 {
+	/**
+	 * Example of a tool factory registered via {@link AiAgentViewUI#tool(Function)}: The tool is only offered if
+	 * "this" is a label.
+	 */
+	private static final Function<Object, AiTool>	USER_TOOL_FACTORY	= thisValue -> thisValue instanceof JLabel
+		? AiTool.builder("get_label_text", "Returns the text of \"this\", which is a label.", args -> AiToolResult.success(((JLabel) thisValue).getText()))
+			.runInEventDispatchThread(true)
+			.build()
+		: null;
+
 	public static void main(String[] args) throws Exception {
 		TestFrame testFrame = new TestFrame();
 		SwingUtilities.invokeAndWait(() -> {
@@ -42,7 +58,11 @@ public class McpServerManualTest
 
 		InspectionSettings settings = ObjectInspectionFramework.createInspectionSettingsBuilder().build();
 		InspectionContext context = new InspectionContextImpl(settings);
-		McpServer server = McpServer.start(new MarpleTools(context, thisValue, new AgentContext(context.getEvaluator()), ImmutableMap.of()).createTools());
+		List<AiTool> tools = ImmutableList.<AiTool>builder()
+			.addAll(new MarpleTools(context, thisValue, new AgentContext(context.getEvaluator()), ImmutableMap.of()).createTools())
+			.add(USER_TOOL_FACTORY.apply(thisValue))
+			.build();
+		McpServer server = McpServer.start(tools);
 		McpEndpoint endpoint = server.getEndpoint();
 		testFrame.addWindowListener(new java.awt.event.WindowAdapter() {
 			@Override
@@ -67,7 +87,20 @@ public class McpServerManualTest
 		print("list_variables", callTool(endpoint, "list_variables", "{}"));
 		print("delete_variable", callTool(endpoint, "delete_variable", "{\"name\":\"labelText\"}"));
 		print("get_fields", callTool(endpoint, "get_fields", "{\"expression\":\"getParent()\"}"));
+		print("get_label_text (tool created by the user's factory)", callTool(endpoint, "get_label_text", "{}"));
+		printDuplicateToolCheck(server, thisValue);
 		System.out.println("The server keeps running until the test frame is closed.");
+	}
+
+	private static void printDuplicateToolCheck(McpServer server, Object thisValue) {
+		System.out.println("=== duplicate tool (expected: IllegalArgumentException) ===");
+		try {
+			server.addTool(USER_TOOL_FACTORY.apply(thisValue));
+			System.out.println("get_label_text: accepted");
+		} catch (IllegalArgumentException e) {
+			System.out.println("get_label_text: " + e);
+		}
+		System.out.println();
 	}
 
 	private static String callTool(McpEndpoint endpoint, String toolName, String arguments) throws IOException {

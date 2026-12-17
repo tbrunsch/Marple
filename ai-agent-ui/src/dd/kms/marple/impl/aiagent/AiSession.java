@@ -1,5 +1,6 @@
 package dd.kms.marple.impl.aiagent;
 
+import com.google.common.base.Preconditions;
 import com.google.common.collect.ImmutableList;
 import dd.kms.marple.api.InspectionContext;
 import dd.kms.marple.api.aiagent.backend.*;
@@ -9,7 +10,10 @@ import dd.kms.marple.impl.aiagent.mcp.McpServer;
 import dd.kms.zenodot.api.common.Nullable;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
+import java.util.regex.Pattern;
 
 /**
  * Owns the MCP server and the agent of one AI view. Both are created lazily when the first request is sent.<br>
@@ -22,6 +26,10 @@ class AiSession
 {
 	private static final String	MCP_SERVER_NAME				= "marple";
 	private static final int	MAX_TRANSCRIPT_SUMMARY_LENGTH	= 10000;
+	/**
+	 * Tool names allowed by the MCP specification
+	 */
+	private static final Pattern	TOOL_NAME_PATTERN			= Pattern.compile("[A-Za-z0-9_-]{1,64}");
 
 	private final AiAgentViewSettings	settings;
 	private final AiAgentFactory		agentFactory;
@@ -72,6 +80,8 @@ class AiSession
 	 * The request must be sent to the returned agent outside the event dispatch thread.
 	 *
 	 * @throws IOException if the session has been closed or the MCP server cannot be started
+	 * @throws IllegalArgumentException if a tool registered by the user has an invalid name or a name that is
+	 *                                  already used by another tool
 	 */
 	AiAgent getOrCreateAgent() throws IOException {
 		if (closed) {
@@ -81,16 +91,30 @@ class AiSession
 			return agent;
 		}
 		if (mcpServer == null) {
-			List<AiTool> tools = ImmutableList.<AiTool>builder()
-				.addAll(new MarpleTools(context, thisValue, agentContext, settings.getVariableDescriptions()).createTools())
-				.addAll(new EvaluatorSettingsTools(agentContext.getEvaluator()).createTools())
-				.build();
+			List<AiTool> tools = new ArrayList<>();
+			tools.addAll(new MarpleTools(context, thisValue, agentContext, settings.getVariableDescriptions()).createTools());
+			tools.addAll(new EvaluatorSettingsTools(agentContext.getEvaluator()).createTools());
+			for (Function<Object, AiTool> toolFactory : settings.getToolFactories()) {
+				AiTool tool = toolFactory.apply(thisValue);
+				if (tool != null) {
+					checkToolName(tool.getName());
+					tools.add(tool);
+				}
+			}
+			// rejects duplicate names among the tools registered by the user
 			mcpServer = McpServer.start(tools);
 		}
 		agent = agentFactory.createAgent(new Environment(mcpServer), initialResumeState);
 		// from now on, the agent's resume state is authoritative
 		initialResumeState = null;
 		return agent;
+	}
+
+	private static void checkToolName(String name) {
+		Preconditions.checkArgument(TOOL_NAME_PATTERN.matcher(name).matches(),
+			"Invalid tool name '%s': Only letters, digits, '_' and '-' are allowed, at most 64 characters", name);
+		Preconditions.checkArgument(!MarpleTools.TOOL_NAMES.contains(name) && !EvaluatorSettingsTools.TOOL_NAMES.contains(name),
+			"The tool name '%s' is already used by one of Marple's tools", name);
 	}
 
 	/**

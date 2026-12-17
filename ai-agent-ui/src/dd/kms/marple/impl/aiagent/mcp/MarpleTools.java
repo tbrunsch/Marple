@@ -39,6 +39,19 @@ import static dd.kms.marple.impl.aiagent.JsonUtils.getString;
  */
 public class MarpleTools
 {
+	private static final String		GET_OBJECT_INFO					= "get_object_info";
+	private static final String		GET_COMPONENT_HIERARCHY			= "get_component_hierarchy";
+	private static final String		GET_FIELDS						= "get_fields";
+	private static final String		EVALUATE_EXPRESSION				= "evaluate_expression";
+	private static final String		LIST_VARIABLES					= "list_variables";
+	private static final String		TAKE_SNAPSHOT					= "take_snapshot";
+	private static final String		DELETE_VARIABLE					= "delete_variable";
+
+	/**
+	 * The names of the tools created by {@link #createTools()}. Tools registered by the user must not use them.
+	 */
+	public static final List<String>	TOOL_NAMES	= ImmutableList.of(GET_OBJECT_INFO, GET_COMPONENT_HIERARCHY, GET_FIELDS, EVALUATE_EXPRESSION, LIST_VARIABLES, TAKE_SNAPSHOT, DELETE_VARIABLE);
+
 	private static final int		MAX_DISPLAY_TEXT_LENGTH			= 500;
 	/**
 	 * Maximum length of display texts in lists (fields, component hierarchy). Display texts of Swing components
@@ -83,28 +96,28 @@ public class MarpleTools
 
 	public List<AiTool> createTools() {
 		return ImmutableList.of(
-			AiTool.builder("get_object_info",
+			AiTool.builder(GET_OBJECT_INFO,
 					"Returns information about \"this\" or the result of the expression: "
 					+ "class, superclasses (without java.lang.Object), all implemented interfaces, display text and identity hash code.",
 					args -> getObjectInfo(getString(args, "expression")))
 				.parameter("expression", "string", EXPRESSION_DESCRIPTION, false)
 				.runInEventDispatchThread(true)
 				.build(),
-			AiTool.builder("get_component_hierarchy",
+			AiTool.builder(GET_COMPONENT_HIERARCHY,
 					"Returns the component hierarchy from the root window down to \"this\" or to the result of the specified expression, which must be a java.awt.Component. "
 					+ "For each component it lists the fields of components in the hierarchy that reference it. These fields indicate where in the source code the component is created or held.",
 					args -> getComponentHierarchy(getString(args, "expression")))
 				.parameter("expression", "string", "Optional Zenodot expression evaluated in the context of \"this\" that yields a component (default: \"this\").", false)
 				.runInEventDispatchThread(true)
 				.build(),
-			AiTool.builder("get_fields",
+			AiTool.builder(GET_FIELDS,
 					"Returns the fields (including inherited and private ones) of \"this\" or of the result of the expression, grouped by declaring class: "
 					+ "name, modifiers, declared type, runtime type of the value (only if it differs) and display text of the value.",
 					args -> getFields(getString(args, "expression")))
 				.parameter("expression", "string", EXPRESSION_DESCRIPTION, false)
 				.runInEventDispatchThread(true)
 				.build(),
-			AiTool.builder("evaluate_expression",
+			AiTool.builder(EVALUATE_EXPRESSION,
 					"Evaluates a single Zenodot expression in the context of \"this\" and returns the runtime type and display text of the result. "
 					+ "Expressions may have side effects, e.g., changing Swing components (remember to call revalidate()/repaint()).",
 					args -> evaluateExpression(getRequiredString(args, "expression"), getString(args, "variableName")))
@@ -112,14 +125,14 @@ public class MarpleTools
 				.parameter("variableName", "string", "Optional name of a variable to store the result in; it can be referenced by name in later expressions. An existing variable with that name is replaced.", false)
 				.runInEventDispatchThread(true)
 				.build(),
-			AiTool.builder("list_variables",
+			AiTool.builder(LIST_VARIABLES,
 					"Lists all Marple variables that can be referenced in expressions: name, type, display text of the value, "
 					+ "and the flags final and createdByAgent (you have created it in this conversation), which are only listed if true."
 					+ (variableDescriptions.isEmpty() ? "" : " Some of them have a description that explains what they are and how to use them."),
 					args -> listVariables())
 				.runInEventDispatchThread(true)
 				.build(),
-			AiTool.builder("take_snapshot",
+			AiTool.builder(TAKE_SNAPSHOT,
 					"Takes a snapshot (PNG image) of \"this\" or of the result of the expression, which must be a window (e.g., JFrame, JDialog, JWindow), "
 					+ "a Swing component (JComponent), an image or an icon. Use it only if a visual result cannot be checked via expressions (e.g., layout, truncated texts, overlapping components, colors), "
 					+ "if you are unsure whether a change has the intended visual effect, or if the user asks for it. Prefer snapshots of the smallest relevant component. "
@@ -133,7 +146,7 @@ public class MarpleTools
 				.parameter("maxHeight", "integer", "Optional maximum height of the image in pixels", false)
 				.runInEventDispatchThread(true)
 				.build(),
-			AiTool.builder("delete_variable",
+			AiTool.builder(DELETE_VARIABLE,
 					"Deletes a Marple variable.",
 					args -> deleteVariable(getRequiredString(args, "name")))
 				.parameter("name", "string", "Name of the variable to delete", true)
